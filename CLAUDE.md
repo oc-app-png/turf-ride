@@ -23,7 +23,8 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 - Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
 - Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
 - „Du fährst als“: Der Name dort gilt als der eigene Spieler (oben „Deine Felder“, in der Rangliste „(du)“).
-- Hochladen in zwei Schritten: Vorschau mit Fahrer und Rad-Art (Rennrad, Gravel, Mountainbike, E-Bike), erst „Fahrt hochladen“ speichert. Die Rad-Art wird aus `<trk><type>` der GPX vorausgewählt.
+- Hochgeladene Fahrten lassen sich nachträglich bearbeiten (Name, Art der Fahrt, Fahrer). Dabei wird die Fahrt mit `buildRide` neu aufgebaut, die gespeicherten Höhenmeter bleiben erhalten.
+- Hochladen in zwei Schritten: Vorschau mit Streckeninfos als Kacheln (km, hm, Ø km/h, Fahrzeit), Art der Fahrt als Dropdown (Rennrad, Gravel, Mountainbike, E-Bike) und Fahrer. Erst „Fahrt hochladen“ speichert. Die Art wird aus `<trk><type>` der GPX erkannt und steht als oberste Option mit Quelle, z. B. „Rennrad (aus Garmin)“. Ohne erkannte Art muss man aktiv wählen.
 
 ## Berechnungen (abgeglichen mit Garmin Connect)
 
@@ -43,5 +44,4 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 - Import direkt aus Garmin, Wahoo oder Strava statt GPX-Datei
 - H3 als weltweit einheitliches Raster
 - Teams und Vereine, Felder verteidigen
-- Fahrten nachträglich bearbeiten (Fahrer, Rad-Art)
 - Echte App für iOS und Android (z. B. React Native oder Flutter)
