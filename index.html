@@ -250,7 +250,7 @@ if (!window.L) {
 const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
 const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
 const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
-const state = { rides: [], me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { rides: [], salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
 let colors = {};
 
 /* ---------- Helpers ---------- */
@@ -415,7 +415,8 @@ function buildRide(raw) {
     cells: null, cellsS: 0
   });
 }
-/* Privatzone: Kreis um Start und Ziel. Der Mittelpunkt ist pro Fahrt zufällig um bis zu 150 m verschoben
+/* Privatzone: Kreis um Start und Ziel. Der Mittelpunkt ist pro Fahrer (geheimer Zufallswert + Name) immer gleich um bis zu 150 m verschoben,
+   damit sich die Verschiebung über viele Fahrten nicht herausmitteln lässt
    (und der Radius um 150 m größer), damit man den Startpunkt nicht aus der Mitte der Lücke ablesen kann.
    Die ersten und letzten <Privatzone> Meter Luftlinie sind so immer verborgen. */
 function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -425,7 +426,7 @@ function applyPrivacy(r) {
   const p = r.pts, n = p.length, segs = [], runs = [];
   let zones = [], R = 0;
   if (state.privacy > 0) {
-    const rand = rng(hashStr(r.id)); R = state.privacy + 150;
+    const rand = rng(hashStr(state.salt + "|" + r.rider)); R = state.privacy + 150;
     zones = [p[0], p[n - 1]].map(q => { const a = rand() * Math.PI * 2, d = rand() * 150;
       return { lat: q.lat + d * Math.sin(a) / 111320, lon: q.lon + d * Math.cos(a) / (111320 * Math.cos(q.lat * RAD)) }; });
   }
@@ -734,7 +735,7 @@ document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener(
   state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
 }));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
-function savePrefs() { save(PREFS, { me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
+function savePrefs() { save(PREFS, { salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
@@ -753,6 +754,9 @@ try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =
 /* ---------- Start ---------- */
 const prefs = load(PREFS, {});
 if ([250, 500, 1000].includes(prefs.edge)) { state.edge = prefs.edge; $("e" + prefs.edge).checked = true; }
+state.salt = typeof prefs.salt === "string" && prefs.salt ? prefs.salt
+  : (() => { try { return [...crypto.getRandomValues(new Uint32Array(4))].map(x => x.toString(36)).join(""); } catch { return Math.random().toString(36).slice(2) + Date.now().toString(36); } })();
+if (!prefs.salt) savePrefs();
 if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(); $("rider").value = state.me; }
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }

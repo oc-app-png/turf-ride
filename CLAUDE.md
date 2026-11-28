@@ -20,7 +20,7 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 
 - Jedes Feld, durch das eine Strecke führt, zählt. Wer zuletzt (nach Datum) durch ein Feld fährt, dem gehört es.
 - Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
-- Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist pro Fahrt zufällig um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann.
+- Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
 - „Du fährst als“: Der Name dort gilt als der eigene Spieler (oben „Deine Felder“, in der Rangliste „(du)“).
 - Hochladen in zwei Schritten: Vorschau mit Fahrer und Rad-Art (Rennrad, Gravel, Mountainbike, E-Bike), erst „Fahrt hochladen“ speichert. Die Rad-Art wird aus `<trk><type>` der GPX vorausgewählt.
 
