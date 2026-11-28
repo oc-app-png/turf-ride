@@ -80,7 +80,7 @@ aside { display: grid; gap: 14px; min-width: 0 }
 .drop small { color: var(--muted) }
 .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px }
-.row label { font-size: .85rem; color: var(--muted) }
+.row label, .row-lbl { font-size: .85rem; color: var(--muted) }
 .row input[type="text"] { flex: 1 1 140px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg) }
 .msg { margin: 10px 0 0; font-size: .86rem; min-height: 1.2em }
 .msg.err { color: var(--bad) }
@@ -178,6 +178,15 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
       </div>
       <p class="hint">Kantenlänge der Sechsecke. Fürs Rennrad sind 500 m ein guter Start. Kartenstil wechselst du oben rechts in der Karte.</p>
       <div class="row">
+        <span class="row-lbl" id="privLbl">Start und Ziel verbergen</span>
+        <span class="seg" role="radiogroup" aria-labelledby="privLbl">
+          <input type="radio" name="priv" id="priv0" value="0"><label for="priv0">Aus</label>
+          <input type="radio" name="priv" id="priv500" value="500" checked><label for="priv500">500 m</label>
+          <input type="radio" name="priv" id="priv1000" value="1000"><label for="priv1000">1 km</label>
+        </span>
+      </div>
+      <p class="hint">Rund um Start und Ziel wird die Strecke nicht gezeigt und zählt nicht als Feld. So bleibt geheim, wo du wohnst.</p>
+      <div class="row">
         <label class="check"><input type="checkbox" id="samples" checked> Beispielfahrten anzeigen</label>
       </div>
       <p class="hint">Die Beispielfahrten sind ausgedacht und folgen keinen echten Straßen.</p>
@@ -200,6 +209,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
           <li>Die Karte ist in Sechsecke geteilt. Jedes Feld, durch das deine Strecke führt, zählt für dich.</li>
           <li>Wer zuletzt durch ein Feld fährt, dem gehört es. Die Fahrten werden nach Datum ausgewertet.</li>
           <li>Nicht gewertet werden Fahrten mit mehr als 45 km/h Schnitt, mehr als 90 km/h über eine Minute, GPS-Sprüngen oder unter 1 km Länge.</li>
+          <li>Rund um Start und Ziel (einstellbar, standardmäßig 500 m) wird nichts angezeigt und nichts gezählt.</li>
           <li>Fahrten ohne Zeitstempel zählen, das Tempo kann dann aber nicht geprüft werden.</li>
         </ol>
       </details>
@@ -219,7 +229,7 @@ if (!window.L) {
 const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
 const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
 const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
-const state = { rides: [], edge: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { rides: [], edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
 let colors = {};
 
 /* ---------- Helpers ---------- */
@@ -366,21 +376,46 @@ function buildRide(raw) {
   if (jump) flags.push({ bad: true, text: "GPS-Sprung in der Aufzeichnung" });
   if (!hasTime) flags.push({ bad: false, text: "Keine Zeitstempel: Tempo nicht prüfbar" });
   return Object.assign({}, raw, {
-    xy, bounds: L.latLngBounds([s, w], [nn, e]), latlngs: p.map(q => [q.lat, q.lon]),
+    xy, bounds: L.latLngBounds([s, w], [nn, e]),
     start: hasTime ? p[0].t : (raw.imported || Date.now()),
     stats: { km: dist / 1000, gain, moving, avg, hasTime, flags, valid: !flags.some(f => f.bad) },
     cells: null, cellsS: 0
   });
 }
-function cellsOf(ride) {
-  const set = new Set(), xy = ride.xy, step = state.s * 0.35;
-  let px = xy[0], py = xy[1]; set.add(keyOf(px, py));
-  for (let i = 2; i < xy.length; i += 2) {
-    const x = xy[i], y = xy[i + 1], dx = x - px, dy = y - py, Ln = Math.hypot(dx, dy);
-    if (Ln < state.s * 40) { const m = Math.max(1, Math.ceil(Ln / step)); for (let k = 1; k <= m; k++) set.add(keyOf(px + dx * k / m, py + dy * k / m)); }
-    else set.add(keyOf(x, y));
-    px = x; py = y;
+/* Privatzone: Kreis um Start und Ziel. Der Mittelpunkt ist pro Fahrt zufällig um bis zu 150 m verschoben
+   (und der Radius um 150 m größer), damit man den Startpunkt nicht aus der Mitte der Lücke ablesen kann.
+   Die ersten und letzten <Privatzone> Meter Luftlinie sind so immer verborgen. */
+function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function applyPrivacy(r) {
+  if (r.privKey === state.privacy) return;
+  r.privKey = state.privacy; r.cells = null;
+  const p = r.pts, n = p.length, segs = [], runs = [];
+  let zones = [], R = 0;
+  if (state.privacy > 0) {
+    const rand = rng(hashStr(r.id)); R = state.privacy + 150;
+    zones = [p[0], p[n - 1]].map(q => { const a = rand() * Math.PI * 2, d = rand() * 150;
+      return { lat: q.lat + d * Math.sin(a) / 111320, lon: q.lon + d * Math.cos(a) / (111320 * Math.cos(q.lat * RAD)) }; });
   }
+  let seg = null, run = null;
+  for (let i = 0; i < n; i++) {
+    const vis = zones.every(z => hav(z.lat, z.lon, p[i].lat, p[i].lon) > R);
+    if (!vis) { seg = null; continue; }
+    if (!seg) { seg = []; run = []; segs.push(seg); runs.push(run); }
+    seg.push([p[i].lat, p[i].lon]); run.push(r.xy[2 * i], r.xy[2 * i + 1]);
+  }
+  r.segs = segs; r.runs = runs;
+}
+function cellsOf(ride) {
+  const set = new Set(), step = state.s * 0.35;
+  ride.runs.forEach(xy => {
+    let px = xy[0], py = xy[1]; set.add(keyOf(px, py));
+    for (let i = 2; i < xy.length; i += 2) {
+      const x = xy[i], y = xy[i + 1], dx = x - px, dy = y - py, Ln = Math.hypot(dx, dy);
+      if (Ln < state.s * 40) { const m = Math.max(1, Math.ceil(Ln / step)); for (let k = 1; k <= m; k++) set.add(keyOf(px + dx * k / m, py + dy * k / m)); }
+      else set.add(keyOf(x, y));
+      px = x; py = y;
+    }
+  });
   return set;
 }
 
@@ -398,7 +433,7 @@ function recompute() {
   }
   state.s = state.edge / Math.cos(state.latRef * RAD);
   const owners = new Map();
-  act.forEach(r => { if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
+  act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
   act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
     let nw = 0, cap = 0;
     r.cells.forEach(k => {
@@ -482,13 +517,14 @@ function drawRoutes() {
   gRoutes.clearLayers();
   const act = active(), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
   ordered.forEach(r => {
+    if (!r.segs.length) return;
     const isSel = r === state.sel, dim = state.sel && !isSel ? .4 : 1;
     if (!r.stats.valid) {
-      L.polyline(r.latlngs, { renderer: rend.routes, color: colors.muted, weight: isSel ? 3.5 : 2.5, opacity: .9 * dim, dashArray: "6 6", interactive: false }).addTo(gRoutes);
+      L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: isSel ? 3.5 : 2.5, opacity: .9 * dim, dashArray: "6 6", interactive: false }).addTo(gRoutes);
       return;
     }
-    L.polyline(r.latlngs, { renderer: rend.routes, color: "#ffffff", weight: isSel ? 7.5 : 5.5, opacity: .9 * dim, interactive: false }).addTo(gRoutes);
-    L.polyline(r.latlngs, { renderer: rend.routes, color: colorOf(r.rider), weight: isSel ? 4 : 2.8, opacity: dim, interactive: false }).addTo(gRoutes);
+    L.polyline(r.segs, { renderer: rend.routes, color: "#ffffff", weight: isSel ? 7.5 : 5.5, opacity: .9 * dim, interactive: false }).addTo(gRoutes);
+    L.polyline(r.segs, { renderer: rend.routes, color: colorOf(r.rider), weight: isSel ? 4 : 2.8, opacity: dim, interactive: false }).addTo(gRoutes);
   });
 }
 function drawPick() {
@@ -602,8 +638,11 @@ document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(
 document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
   state.edge = +i.value; state.cell = null; savePrefs(); refresh();
 }));
+document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener("change", () => {
+  state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
+}));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
-function savePrefs() { save(PREFS, { edge: state.edge, showSamples: state.showSamples, base: state.base }); }
+function savePrefs() { save(PREFS, { edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
@@ -622,6 +661,7 @@ try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =
 /* ---------- Start ---------- */
 const prefs = load(PREFS, {});
 if ([250, 500, 1000].includes(prefs.edge)) { state.edge = prefs.edge; $("e" + prefs.edge).checked = true; }
+if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
 if (prefs.base === "topo") state.base = "topo";
 bases[state.base].addTo(map);
