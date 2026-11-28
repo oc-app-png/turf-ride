@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turf Ride</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+/* Layout: echte Karte als Spielfeld links (oben am Handy), rechts Upload, Rangliste und Fahrten. */
+:root {
+  --bg: #eceff3; --surface: #ffffff; --ink: #141c25; --muted: #586574; --line: #d3dae2;
+  --map: #e2e7ed; --accent: #2457d6; --accent-ink: #ffffff;
+  --p1: #2457d6; --p2: #e0601b; --p3: #a3359b; --p4: #12826b; --p5: #a98300; --p6: #5c4fd1;
+  --ok: #1b7a4a; --warn: #9a6200; --bad: #bf3329;
+  --f-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --r: 10px; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #0e1318; --surface: #161d24; --ink: #e5eaef; --muted: #93a0ad; --line: #29323c;
+  --map: #121920; --accent: #6f95ff; --accent-ink: #0e1318;
+  --ok: #4fc585; --warn: #e6a73a; --bad: #ff6c5f; color-scheme: dark } }
+/* Fahrerfarben bleiben in beiden Modi gleich, weil die Kartenbilder immer hell sind. */
+
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; }
+button, input { font: inherit; color: inherit }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; max-width: 1440px; margin: 0 auto 12px; }
+.brand { font-family: var(--f-display); font-style: italic; font-weight: 700; font-size: 2rem; letter-spacing: .01em; line-height: 1; text-transform: uppercase; margin: 0 }
+.brand span { color: var(--accent) }
+.tag { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted) }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; max-width: 1440px; margin: 0 auto; align-items: start }
+@media (max-width: 920px) { .app { grid-template-columns: minmax(0, 1fr) } }
+
+.map-wrap { position: sticky; top: 12px; height: clamp(440px, calc(100vh - 90px), 920px); background: var(--map); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden }
+@media (max-width: 920px) { .map-wrap { position: relative; top: auto; height: 62vh; min-height: 380px } }
+#map { position: absolute; inset: 0; background: var(--map) }
+.leaflet-container { font-family: var(--f-body) }
+.leaflet-control-layers { font-size: .85rem; border-radius: 8px !important }
+.leaflet-control-layers-base label { margin: 2px 0 }
+
+.hud { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; z-index: 800; max-width: calc(100% - 80px) }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 7px; box-shadow: 0 2px 8px rgba(0,0,0,.12) }
+.stat b { display: block; font-family: var(--f-display); font-weight: 700; font-size: 1.65rem; line-height: 1.05; font-variant-numeric: tabular-nums }
+.stat small { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted) }
+.stat.you b { color: var(--accent) }
+
+.cell, .tilewarn { position: absolute; left: 12px; bottom: 40px; z-index: 800; width: min(320px, calc(100% - 70px)); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: .88rem; box-shadow: 0 6px 20px rgba(0,0,0,.18) }
+.tilewarn { bottom: auto; top: 90px; border-color: var(--warn) }
+.tilewarn b { color: var(--warn) }
+.cell h3 { margin: 0 0 4px; font-family: var(--f-display); font-size: 1.15rem; font-weight: 700; display: flex; justify-content: space-between; gap: 8px }
+.cell h3 button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; padding: 0 2px }
+.cell p, .tilewarn p { margin: 2px 0 }
+.cell .who { font-weight: 600 }
+.fitbtn { position: absolute; right: 10px; bottom: 96px; z-index: 800; border: 2px solid rgba(0,0,0,.2); background: #fff; color: #222; border-radius: 4px; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; width: 34px; height: 34px; cursor: pointer; background-clip: padding-box }
+.fitbtn:hover { background: #f4f4f4 }
+
+aside { display: grid; gap: 14px; min-width: 0 }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; min-width: 0 }
+.panel h2 { font-family: var(--f-display); font-weight: 700; font-size: 1.2rem; text-transform: uppercase; letter-spacing: .03em; margin: 0 0 10px }
+
+.drop { position: relative; display: grid; place-items: center; text-align: center; gap: 4px; border: 2px dashed var(--line); border-radius: 8px; padding: 18px 12px; cursor: pointer; transition: border-color .15s, background .15s }
+.drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent) }
+.drop strong { font-weight: 600 }
+.drop small { color: var(--muted) }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px }
+.row label { font-size: .85rem; color: var(--muted) }
+.row input[type="text"] { flex: 1 1 140px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg) }
+.msg { margin: 10px 0 0; font-size: .86rem; min-height: 1.2em }
+.msg.err { color: var(--bad) }
+.msg.good { color: var(--ok) }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative }
+.seg input { position: absolute; opacity: 0; pointer-events: none }
+.seg label { padding: 6px 12px; cursor: pointer; font-size: .88rem; font-variant-numeric: tabular-nums; color: var(--ink) }
+.seg label + input + label { border-left: 1px solid var(--line) }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); font-weight: 600 }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px }
+.check { display: flex; gap: 8px; align-items: center; font-size: .9rem; cursor: pointer }
+.check input { accent-color: var(--accent); width: 16px; height: 16px }
+.hint { font-size: .8rem; color: var(--muted); margin: 8px 0 0 }
+
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.board li { display: grid; grid-template-columns: 22px 12px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums }
+.board li:last-child { border-bottom: 0 }
+.board .pos { font-family: var(--f-display); font-weight: 700; color: var(--muted); font-size: 1.05rem }
+.board .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.board .nm small { font-weight: 400; color: var(--muted) }
+.board .v { text-align: right; font-family: var(--f-display); font-weight: 700; font-size: 1.15rem }
+.board .v small { display: block; font-family: var(--f-body); font-weight: 400; font-size: .74rem; color: var(--muted) }
+.dot { width: 12px; height: 12px; border-radius: 3px; transform: rotate(45deg) scale(.85); display: inline-block; flex: none }
+
+.rides { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.ride { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0 }
+.ride.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.ride-head { display: flex; gap: 10px; align-items: flex-start; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; width: 100%; min-width: 0 }
+.ride-head .dot { margin-top: 5px }
+.ride-title { min-width: 0; flex: 1 }
+.ride-title b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.ride-title small { color: var(--muted); font-size: .82rem }
+.nums { font-size: .86rem; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 2px 12px }
+.nums span b { color: var(--ink); font-weight: 600 }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.chip { font-size: .76rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; line-height: 1.5 }
+.chip.ok { color: var(--ok) } .chip.warn { color: var(--warn) } .chip.bad { color: var(--bad) } .chip.ex { color: var(--muted) }
+.del { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: .8rem; cursor: pointer; text-decoration: underline; padding: 2px 0 }
+.del:hover { color: var(--bad) }
+.empty { color: var(--muted); font-size: .9rem; margin: 0 }
+
+details summary { cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 1.2rem; text-transform: uppercase; letter-spacing: .03em; list-style: none }
+details summary::-webkit-details-marker { display: none }
+details summary::after { content: " +"; color: var(--muted) }
+details[open] summary::after { content: " −" }
+details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .9rem }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Turf <span>Ride</span></h1>
+  <span class="tag">Prototyp · Fahr dein Revier</span>
+</header>
+
+<main class="app">
+  <section class="map-wrap" aria-label="Revierkarte">
+    <div id="map"></div>
+    <div class="hud">
+      <div class="stat you"><b id="hYou">0</b><small>Deine Felder</small></div>
+      <div class="stat"><b id="hArea">0</b><small>Dein Revier km²</small></div>
+      <div class="stat"><b id="hAll">0</b><small>Felder gesamt</small></div>
+    </div>
+    <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
+    <div class="tilewarn" id="tileWarn" hidden></div>
+    <div class="cell" id="cellInfo" hidden></div>
+  </section>
+
+  <aside>
+    <section class="panel">
+      <h2>Fahrt hochladen</h2>
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept=".gpx,application/gpx+xml" multiple>
+        <strong>GPX-Datei hierher ziehen</strong>
+        <small>oder tippen zum Auswählen · mehrere Dateien möglich</small>
+      </label>
+      <div class="row">
+        <label for="rider">Fahrer</label>
+        <input type="text" id="rider" list="riderList" value="Du" autocomplete="off">
+        <datalist id="riderList"></datalist>
+      </div>
+      <p class="msg" id="msg" role="status"></p>
+      <p class="hint">Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Spielfeld</h2>
+      <div class="row" style="margin-top:0">
+        <span class="seg" role="radiogroup" aria-label="Feldgröße">
+          <input type="radio" name="edge" id="e250" value="250"><label for="e250">250 m</label>
+          <input type="radio" name="edge" id="e500" value="500" checked><label for="e500">500 m</label>
+          <input type="radio" name="edge" id="e1000" value="1000"><label for="e1000">1 km</label>
+        </span>
+      </div>
+      <p class="hint">Kantenlänge der Sechsecke. Fürs Rennrad sind 500 m ein guter Start. Kartenstil wechselst du oben rechts in der Karte.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="samples" checked> Beispielfahrten anzeigen</label>
+      </div>
+      <p class="hint">Die Beispielfahrten sind ausgedacht und folgen keinen echten Straßen.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Rangliste</h2>
+      <ol class="board" id="board"></ol>
+    </section>
+
+    <section class="panel">
+      <h2>Fahrten</h2>
+      <ul class="rides" id="rides"></ul>
+    </section>
+
+    <section class="panel">
+      <details>
+        <summary>Spielregeln</summary>
+        <ol>
+          <li>Die Karte ist in Sechsecke geteilt. Jedes Feld, durch das deine Strecke führt, zählt für dich.</li>
+          <li>Wer zuletzt durch ein Feld fährt, dem gehört es. Die Fahrten werden nach Datum ausgewertet.</li>
+          <li>Nicht gewertet werden Fahrten mit mehr als 45 km/h Schnitt, mehr als 90 km/h über eine Minute, GPS-Sprüngen oder unter 1 km Länge.</li>
+          <li>Fahrten ohne Zeitstempel zählen, das Tempo kann dann aber nicht geprüft werden.</li>
+        </ol>
+      </details>
+    </section>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+if (!window.L) {
+  $("map").innerHTML = '<p style="padding:90px 16px 0">Die Kartenbibliothek konnte nicht geladen werden. Prüfe deine Internetverbindung und lade die Seite neu.</p>';
+  return;
+}
+const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
+const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
+const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
+const state = { rides: [], edge: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+let colors = {};
+
+/* ---------- Helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (v, d = 0) => v.toLocaleString("de-DE", { maximumFractionDigits: d, minimumFractionDigits: d });
+const df = t => new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+function hav(a, b, c, d) {
+  const dl = (c - a) * RAD, dn = (d - b) * RAD;
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(a * RAD) * Math.cos(c * RAD) * Math.sin(dn / 2) ** 2;
+  return 2 * RE * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+const proj = (lat, lon) => [RE * lon * RAD, RE * Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2))];
+const unproj = (x, y) => [(2 * Math.atan(Math.exp(y / RE)) - Math.PI / 2) / RAD, x / RE / RAD];
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+
+/* ---------- Sechseck-Raster (pointy-top, axial, in Web-Mercator-Einheiten) ---------- */
+function axial(x, y) {
+  const s = state.s, q = (SQ3 / 3 * x - y / 3) / s, r = (2 / 3 * y) / s;
+  let cx = q, cz = r, cy = -cx - cz, rx = Math.round(cx), ry = Math.round(cy), rz = Math.round(cz);
+  const dx = Math.abs(rx - cx), dy = Math.abs(ry - cy), dz = Math.abs(rz - cz);
+  if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+  return [rx, rz];
+}
+const center = (q, r) => [state.s * (SQ3 * q + SQ3 / 2 * r), state.s * 1.5 * r];
+const keyOf = (x, y) => { const [q, r] = axial(x, y); return q + "," + r; };
+function hexLatLngs(q, r, f = 1) {
+  const [cx, cy] = center(q, r), out = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; out.push(unproj(cx + state.s * f * Math.cos(a), cy + state.s * f * Math.sin(a))); }
+  return out;
+}
+
+/* ---------- Beispielfahrten (generiert, klar markiert) ---------- */
+function makeSample(o) {
+  const rand = rng(o.seed), mLat = 111320, mLon = 111320 * Math.cos(o.lat * RAD);
+  const Rm = o.km * 1000, rot = rand() * Math.PI * 2;
+  const c = [Math.cos(rot) * Rm, Math.sin(rot) * Rm];
+  const way = [[0, 0]];
+  for (let i = 0; i < o.wps; i++) {
+    const a = rot + Math.PI + (i + 1) / (o.wps + 1) * Math.PI * 2 + (rand() - .5) * .35;
+    const rr = Rm * (.75 + .4 * rand());
+    way.push([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr]);
+  }
+  way.push([0, 0]);
+  const xy = [];
+  for (let w = 0; w < way.length - 1; w++) {
+    const [ax, ay] = way[w], [bx, by] = way[w + 1], L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.ceil(L / 40));
+    const px = -(by - ay) / L, py = (bx - ax) / L, amp = Math.min(L * .15, 260) * (rand() * 2 - 1), ph = rand() * 6;
+    for (let k = 0; k < n; k++) {
+      const t = k / n, env = Math.sin(Math.PI * t), off = amp * env + 45 * Math.sin(t * L / 320 + ph) * env;
+      xy.push([ax + (bx - ax) * t + px * off, ay + (by - ay) * t + py * off]);
+    }
+  }
+  xy.push([0, 0]);
+  const ele = (lat, lon) => { const X = (lon - 11.4) * mLon, Y = (lat - 48.05) * mLat;
+    return 590 + 70 * o.hilly * Math.sin(X / 2600) + 45 * Math.sin(Y / 1900 + 1) + 18 * Math.sin((X + Y) / 700); };
+  let t = Date.parse(o.start), prev = null;
+  const pts = xy.map(([x, y]) => {
+    const lat = o.lat + y / mLat, lon = o.lon + x / mLon, e = ele(lat, lon);
+    if (prev) {
+      const d = hav(prev.lat, prev.lon, lat, lon), g = d > 0 ? (e - prev.ele) / d : 0;
+      const v = Math.min(o.base * 1.9, Math.max(11, o.base * (1 - 6 * g) * (.95 + .1 * rand())));
+      t += d / (v / 3.6) * 1000;
+    }
+    return prev = { lat, lon, ele: e, t: Math.round(t) };
+  });
+  return { id: o.id, name: o.name, rider: o.rider, source: "sample", pts };
+}
+const SAMPLES = [
+  { id: "s1", name: "Samstagsrunde", rider: "Du", seed: 11, lat: 48.05, lon: 11.40, km: 12, wps: 7, base: 28, hilly: 1, start: "2026-10-17T09:12:00" },
+  { id: "s2", name: "Lenas Hügelrunde", rider: "Lena", seed: 27, lat: 48.02, lon: 11.30, km: 9, wps: 6, base: 26, hilly: 1.4, start: "2026-10-24T10:05:00" },
+  { id: "s3", name: "Feierabendrunde", rider: "Du", seed: 5, lat: 48.05, lon: 11.40, km: 5, wps: 4, base: 30, hilly: 1, start: "2026-11-07T16:40:00" },
+  { id: "s4", name: "Ausfahrt mit Max", rider: "Max", seed: 42, lat: 48.09, lon: 11.47, km: 8, wps: 5, base: 72, hilly: .6, start: "2026-11-14T13:00:00" }
+].map(makeSample);
+
+/* ---------- GPX einlesen ---------- */
+function parseGpx(text, fname) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("Das ist keine gültige GPX-Datei.");
+  let nodes = [...doc.getElementsByTagNameNS("*", "trkpt")];
+  if (!nodes.length) nodes = [...doc.getElementsByTagNameNS("*", "rtept")];
+  const child = (n, tag) => { const c = n.getElementsByTagNameNS("*", tag)[0]; return c ? c.textContent.trim() : null; };
+  const pts = nodes.map(n => {
+    const ele = parseFloat(child(n, "ele")), t = Date.parse(child(n, "time") || "");
+    return { lat: parseFloat(n.getAttribute("lat")), lon: parseFloat(n.getAttribute("lon")), ele: isFinite(ele) ? ele : null, t: isFinite(t) ? t : null };
+  }).filter(p => isFinite(p.lat) && isFinite(p.lon) && Math.abs(p.lat) < 85);
+  if (pts.length < 2) throw new Error("Keine Trackpunkte gefunden. Exportiere die Fahrt als GPX-Track.");
+  const trk = doc.getElementsByTagNameNS("*", "trk")[0];
+  const name = (trk && child(trk, "name")) || child(doc.documentElement, "name") || fname.replace(/\.gpx$/i, "");
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = out[out.length - 1], b = pts[i];
+    if (i === pts.length - 1 || hav(a.lat, a.lon, b.lat, b.lon) >= 15) out.push(b);
+  }
+  return { name, pts: out };
+}
+
+/* ---------- Auswertung einer Fahrt ---------- */
+function buildRide(raw) {
+  const p = raw.pts, n = p.length, xy = new Float64Array(n * 2);
+  let s = 90, w = 180, nn = -90, e = -180;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = proj(p[i].lat, p[i].lon); xy[2 * i] = x; xy[2 * i + 1] = y;
+    s = Math.min(s, p[i].lat); nn = Math.max(nn, p[i].lat); w = Math.min(w, p[i].lon); e = Math.max(e, p[i].lon);
+  }
+  const hasTime = p.every(q => q.t != null) && p[n - 1].t > p[0].t;
+  let dist = 0, gain = 0, moving = 0, base = p[0].ele, jump = false;
+  const cum = [0];
+  for (let i = 1; i < n; i++) {
+    const d = hav(p[i - 1].lat, p[i - 1].lon, p[i].lat, p[i].lon); dist += d; cum.push(dist);
+    if (p[i].ele != null) { if (base == null) base = p[i].ele; else if (p[i].ele - base > 3) { gain += p[i].ele - base; base = p[i].ele; } else if (base - p[i].ele > 3) base = p[i].ele; }
+    if (hasTime) {
+      const dt = (p[i].t - p[i - 1].t) / 1000;
+      if (dt > 0) { const v = d / dt * 3.6; if (v > 3 && dt < 600) moving += dt; if (d > 1000 && v > 150) jump = true; }
+      else if (d > 1000) jump = true;
+    } else if (d > 5000) jump = true;
+  }
+  let sustained = 0;
+  if (hasTime) {
+    let a = 0;
+    for (let b = 1; b < n; b++) {
+      while (a + 1 < b && (p[b].t - p[a + 1].t) / 1000 >= 60) a++;
+      const dt = (p[b].t - p[a].t) / 1000;
+      if (dt >= 60) sustained = Math.max(sustained, (cum[b] - cum[a]) / dt * 3.6);
+    }
+  }
+  const avg = moving > 0 ? dist / moving * 3.6 : 0;
+  const flags = [];
+  if (dist / 1000 < LIMITS.minKm) flags.push({ bad: true, text: "Kürzer als 1 km" });
+  if (hasTime && avg > LIMITS.avg) flags.push({ bad: true, text: `Ø ${nf(avg, 1)} km/h: zu schnell fürs Rennrad` });
+  else if (hasTime && sustained > LIMITS.sustained) flags.push({ bad: true, text: `${nf(sustained)} km/h über eine Minute` });
+  if (jump) flags.push({ bad: true, text: "GPS-Sprung in der Aufzeichnung" });
+  if (!hasTime) flags.push({ bad: false, text: "Keine Zeitstempel: Tempo nicht prüfbar" });
+  return Object.assign({}, raw, {
+    xy, bounds: L.latLngBounds([s, w], [nn, e]), latlngs: p.map(q => [q.lat, q.lon]),
+    start: hasTime ? p[0].t : (raw.imported || Date.now()),
+    stats: { km: dist / 1000, gain, moving, avg, hasTime, flags, valid: !flags.some(f => f.bad) },
+    cells: null, cellsS: 0
+  });
+}
+function cellsOf(ride) {
+  const set = new Set(), xy = ride.xy, step = state.s * 0.35;
+  let px = xy[0], py = xy[1]; set.add(keyOf(px, py));
+  for (let i = 2; i < xy.length; i += 2) {
+    const x = xy[i], y = xy[i + 1], dx = x - px, dy = y - py, Ln = Math.hypot(dx, dy);
+    if (Ln < state.s * 40) { const m = Math.max(1, Math.ceil(Ln / step)); for (let k = 1; k <= m; k++) set.add(keyOf(px + dx * k / m, py + dy * k / m)); }
+    else set.add(keyOf(x, y));
+    px = x; py = y;
+  }
+  return set;
+}
+
+/* ---------- Revier berechnen ---------- */
+const active = () => state.rides.filter(r => r.source !== "sample" || state.showSamples);
+function riders() { const list = ["Du"]; state.rides.forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
+const colorVar = name => `var(--p${riders().indexOf(name) % 6 + 1})`;
+const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
+function recompute() {
+  const act = active();
+  if (act.length) {
+    let sum = 0, n = 0;
+    act.forEach(r => r.pts.forEach((p, i) => { if (i % 20 === 0) { sum += p.lat; n++; } }));
+    state.latRef = Math.round(sum / n * 2) / 2;
+  }
+  state.s = state.edge / Math.cos(state.latRef * RAD);
+  const owners = new Map();
+  act.forEach(r => { if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
+  act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
+    let nw = 0, cap = 0;
+    r.cells.forEach(k => {
+      const o = owners.get(k);
+      if (!o) { nw++; const [q, rr] = k.split(",").map(Number); owners.set(k, { q, r: rr, rider: r.rider, visits: 1, ride: r, since: r }); }
+      else { o.visits++; if (o.rider !== r.rider) { cap++; o.rider = r.rider; o.since = r; } o.ride = r; }
+    });
+    r.newCells = nw; r.captured = cap;
+  });
+  state.owners = owners;
+  if (state.sel && !act.includes(state.sel)) state.sel = null;
+}
+
+/* ---------- Karte ---------- */
+const map = L.map("map", { zoomControl: false, worldCopyJump: true, minZoom: 4 }).setView([48.05, 11.4], 11);
+L.control.zoom({ position: "bottomright", zoomInTitle: "Hineinzoomen", zoomOutTitle: "Herauszoomen" }).addTo(map);
+L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+const bases = {
+  cyclosm: L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 20,
+    attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" target="_blank">CyclOSM</a> | Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende'
+  }),
+  topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 17,
+    attribution: 'Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende, SRTM | Darstellung: &copy; <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a> (CC-BY-SA)'
+  })
+};
+const baseNames = { "CyclOSM (Radkarte)": bases.cyclosm, "OpenTopoMap (Höhenlinien)": bases.topo };
+L.control.layers(baseNames, null, { position: "topright", collapsed: window.innerWidth < 640 }).addTo(map);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank">Leaflet</a>');
+
+// Hinweis, falls Kartenbilder nicht laden
+const tileStat = new Map();
+Object.entries(bases).forEach(([key, layer]) => {
+  tileStat.set(layer, { ok: 0, err: 0 });
+  layer.on("tileload", () => { tileStat.get(layer).ok++; $("tileWarn").hidden = true; });
+  layer.on("tileerror", () => {
+    const st = tileStat.get(layer); st.err++;
+    if (st.ok === 0 && st.err >= 6 && map.hasLayer(layer)) {
+      const other = key === "cyclosm" ? "OpenTopoMap" : "CyclOSM";
+      $("tileWarn").innerHTML = `<p><b>Die Karte lädt gerade nicht.</b></p><p>Probier oben rechts ${other}. Wenn du die Datei direkt vom Computer geöffnet hast, kann der Kartendienst das blockieren; über eine Webadresse (z. B. GitHub Pages) klappt es.</p>`;
+      $("tileWarn").hidden = false;
+    }
+  });
+});
+map.on("baselayerchange", e => { state.base = e.layer === bases.topo ? "topo" : "cyclosm"; $("tileWarn").hidden = true; savePrefs(); });
+
+["grid", "cells", "routes", "pick"].forEach((n, i) => { map.createPane(n).style.zIndex = 410 + i * 10; });
+const rend = { grid: L.canvas({ pane: "grid" }), cells: L.canvas({ pane: "cells" }), routes: L.canvas({ pane: "routes" }), pick: L.svg({ pane: "pick" }) };
+const gGrid = L.layerGroup().addTo(map), gCells = L.layerGroup().addTo(map), gRoutes = L.layerGroup().addTo(map), gPick = L.layerGroup().addTo(map);
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue("--" + n).trim();
+  colors = { muted: "#5b6470" };
+  for (let i = 1; i <= 6; i++) colors["p" + i] = g("p" + i);
+}
+function drawGrid() {
+  gGrid.clearLayers();
+  if (map.getZoom() < 12) return;
+  const b = map.getBounds(), s = state.s;
+  const [x0, y0] = proj(b.getSouth(), b.getWest()), [x1, y1] = proj(b.getNorth(), b.getEast());
+  const r0 = Math.floor(y0 / (1.5 * s)) - 1, r1 = Math.ceil(y1 / (1.5 * s)) + 1;
+  if ((r1 - r0) * ((x1 - x0) / (s * SQ3) + 3) > 3000) return;
+  const polys = [];
+  for (let r = r0; r <= r1; r++) {
+    const q0 = Math.floor(x0 / (s * SQ3) - r / 2) - 1, q1 = Math.ceil(x1 / (s * SQ3) - r / 2) + 1;
+    for (let q = q0; q <= q1; q++) polys.push(hexLatLngs(q, r));
+  }
+  L.polygon(polys, { renderer: rend.grid, color: "#2c3742", weight: .8, opacity: .28, fill: false, interactive: false }).addTo(gGrid);
+}
+function drawCells() {
+  gCells.clearLayers();
+  const byRider = new Map();
+  state.owners.forEach(o => { if (!byRider.has(o.rider)) byRider.set(o.rider, []); byRider.get(o.rider).push(hexLatLngs(o.q, o.r, .97)); });
+  byRider.forEach((polys, rider) => {
+    const c = colorOf(rider);
+    L.polygon(polys, { renderer: rend.cells, color: c, weight: 1.2, opacity: .9, fillColor: c, fillOpacity: .28, interactive: false }).addTo(gCells);
+  });
+}
+function drawRoutes() {
+  gRoutes.clearLayers();
+  const act = active(), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
+  ordered.forEach(r => {
+    const isSel = r === state.sel, dim = state.sel && !isSel ? .4 : 1;
+    if (!r.stats.valid) {
+      L.polyline(r.latlngs, { renderer: rend.routes, color: colors.muted, weight: isSel ? 3.5 : 2.5, opacity: .9 * dim, dashArray: "6 6", interactive: false }).addTo(gRoutes);
+      return;
+    }
+    L.polyline(r.latlngs, { renderer: rend.routes, color: "#ffffff", weight: isSel ? 7.5 : 5.5, opacity: .9 * dim, interactive: false }).addTo(gRoutes);
+    L.polyline(r.latlngs, { renderer: rend.routes, color: colorOf(r.rider), weight: isSel ? 4 : 2.8, opacity: dim, interactive: false }).addTo(gRoutes);
+  });
+}
+function drawPick() {
+  gPick.clearLayers();
+  if (state.cell) L.polygon(hexLatLngs(state.cell[0], state.cell[1]), { renderer: rend.pick, color: "#111820", weight: 3, fill: false, interactive: false }).addTo(gPick);
+}
+function drawAll() { drawGrid(); drawCells(); drawRoutes(); drawPick(); }
+map.on("moveend", drawGrid);
+map.on("click", e => {
+  const [x, y] = proj(e.latlng.lat, e.latlng.lng), c = axial(x, y);
+  state.cell = state.cell && state.cell[0] === c[0] && state.cell[1] === c[1] ? null : c;
+  renderCell(); drawPick();
+});
+function fit(list) {
+  list = list && list.length ? list : active();
+  if (!list.length) return;
+  const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
+  list.forEach(r => b.extend(r.bounds));
+  map.fitBounds(b, { paddingTopLeft: [20, 90], paddingBottomRight: [50, 30] });
+}
+
+/* ---------- Seitenleiste ---------- */
+function render() {
+  const act = active(), counts = new Map(), rideCount = new Map(), cellArea = 1.5 * SQ3 * state.edge ** 2 / 1e6;
+  state.owners.forEach(o => counts.set(o.rider, (counts.get(o.rider) || 0) + 1));
+  act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
+  const you = counts.get("Du") || 0;
+  $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1); $("hAll").textContent = nf(state.owners.size);
+
+  const board = [...rideCount.keys()].map(n => ({ n, c: counts.get(n) || 0, rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
+  $("board").innerHTML = board.length ? board.map((b, i) => `
+    <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
+      <span class="nm">${esc(b.n)} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
+      <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
+    : `<li class="empty">Noch keine Fahrten.</li>`;
+
+  const list = act.slice().sort((a, b) => b.start - a.start);
+  $("rides").innerHTML = list.length ? list.map(r => {
+    const st = r.stats, chips = [];
+    if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
+    if (st.valid) chips.push(`<span class="chip ok">${nf(r.newCells || 0)} neu · ${nf(r.captured || 0)} abgenommen</span>`);
+    st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
+    return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
+      <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
+        <span class="dot" style="background:${colorVar(r.rider)}"></span>
+        <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)}</small></span>
+      </button>
+      <div class="nums"><span><b>${nf(st.km, 1)}</b> km</span><span><b>${nf(st.gain)}</b> hm</span>${st.hasTime ? `<span>Ø <b>${nf(st.avg, 1)}</b> km/h</span>` : ""}<span><b>${nf(r.cells ? r.cells.size : 0)}</b> Felder</span></div>
+      <div class="chips">${chips.join("")}${r.source === "upload" ? `<button type="button" class="del" data-act="del">Löschen</button>` : ""}</div>
+    </li>`;
+  }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
+
+  $("riderList").innerHTML = riders().map(n => `<option value="${esc(n)}"></option>`).join("");
+  renderCell();
+}
+function renderCell() {
+  const box = $("cellInfo");
+  if (!state.cell) { box.hidden = true; return; }
+  const [q, r] = state.cell, o = state.owners.get(q + "," + r);
+  box.innerHTML = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>` + (o
+    ? `<p>Gehört <span class="who" style="color:${colorVar(o.rider)}">${esc(o.rider)}</span></p>
+       <p>Erobert am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
+       <p>${o.visits} ${o.visits === 1 ? "Durchfahrt" : "Durchfahrten"} · zuletzt ${df(o.ride.start)}</p>`
+    : `<p>Hier ist noch niemand gefahren. Das Feld ist frei.</p>`);
+  box.hidden = false;
+  $("cellX").onclick = () => { state.cell = null; renderCell(); drawPick(); };
+}
+function refresh() { recompute(); render(); drawAll(); }
+
+/* ---------- Upload ---------- */
+function persist() {
+  const ups = state.rides.filter(r => r.source === "upload").map(r => ({
+    id: r.id, name: r.name, rider: r.rider, imported: r.imported,
+    pts: r.pts.map(p => [Math.round(p.lat * 1e6) / 1e6, Math.round(p.lon * 1e6) / 1e6, p.t, p.ele == null ? null : Math.round(p.ele * 10) / 10])
+  }));
+  return save(STORE, ups);
+}
+function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
+async function handleFiles(files) {
+  const rider = ($("rider").value || "").trim() || "Du";
+  const added = [], errors = [];
+  for (const f of files) {
+    try {
+      const { name, pts } = parseGpx(await f.text(), f.name);
+      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider, source: "upload", imported: Date.now(), pts };
+      const ride = buildRide(raw); state.rides.push(ride); added.push(ride);
+    } catch (e) { errors.push(`${f.name}: ${e.message}`); }
+  }
+  if (added.length) {
+    const one = added[added.length - 1];
+    state.sel = added.length === 1 ? one : null; state.cell = null;
+    const stored = persist();
+    refresh(); fit(added);
+    const okText = added.length === 1
+      ? (one.stats.valid ? `„${one.name}“ hinzugefügt: ${nf(one.newCells)} neue Felder, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ hinzugefügt, aber nicht gewertet.`)
+      : `${added.length} Fahrten hinzugefügt.`;
+    setMsg(okText + (stored ? "" : " Speichern im Browser hat nicht geklappt; nach dem Neuladen ist sie weg.") + (errors.length ? " " + errors.join(" ") : ""), errors.length ? "err" : "good");
+  } else if (errors.length) setMsg(errors.join(" "), "err");
+  $("file").value = "";
+}
+
+/* ---------- Ereignisse ---------- */
+$("file").addEventListener("change", e => handleFiles([...e.target.files]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) handleFiles(f); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.gpx$/i.test(x.name)); if (f.length) handleFiles(f); } });
+
+document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
+  state.edge = +i.value; state.cell = null; savePrefs(); refresh();
+}));
+$("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
+function savePrefs() { save(PREFS, { edge: state.edge, showSamples: state.showSamples, base: state.base }); }
+
+$("rides").addEventListener("click", e => {
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const li = btn.closest(".ride"), ride = state.rides.find(r => r.id === li.dataset.id); if (!ride) return;
+  if (btn.dataset.act === "sel") {
+    state.sel = state.sel === ride ? null : ride; render(); drawRoutes();
+    if (state.sel) fit([ride]);
+  } else if (btn.dataset.act === "del") {
+    state.rides = state.rides.filter(r => r !== ride); if (state.sel === ride) state.sel = null;
+    persist(); state.cell = null; refresh(); setMsg(`„${ride.name}“ gelöscht.`);
+  }
+});
+$("zFit").onclick = () => { state.sel = null; render(); drawRoutes(); fit(); };
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
+
+/* ---------- Start ---------- */
+const prefs = load(PREFS, {});
+if ([250, 500, 1000].includes(prefs.edge)) { state.edge = prefs.edge; $("e" + prefs.edge).checked = true; }
+if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
+if (prefs.base === "topo") state.base = "topo";
+bases[state.base].addTo(map);
+const stored = load(STORE, []);
+state.rides = SAMPLES.map(buildRide);
+(Array.isArray(stored) ? stored : []).forEach(u => {
+  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", imported: u.imported, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
+});
+readColors(); recompute(); render(); drawAll(); fit();
+})();
+</script>
+</body>
+</html>
