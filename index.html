@@ -253,6 +253,16 @@ function hexLatLngs(q, r, f = 1) {
   return out;
 }
 
+/* Höhenmeter: gleitender Mittelwert über 5 Punkte, dann 0,5-m-Schwelle (nah an Garmin) */
+function elevGain(eles) {
+  const v = eles.filter(x => x != null);
+  if (v.length < 2) return 0;
+  const sm = v.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(v.length - 1, i + 2); j++) { s += v[j]; n++; } return s / n; });
+  let g = 0, b = sm[0];
+  for (let i = 1; i < sm.length; i++) { const d = sm[i] - b; if (d > .5) { g += d; b = sm[i]; } else if (d < -.5) b = sm[i]; }
+  return g;
+}
+
 /* ---------- Beispielfahrten (generiert, klar markiert) ---------- */
 function makeSample(o) {
   const rand = rng(o.seed), mLat = 111320, mLon = 111320 * Math.cos(o.lat * RAD);
@@ -310,12 +320,13 @@ function parseGpx(text, fname) {
   if (pts.length < 2) throw new Error("Keine Trackpunkte gefunden. Exportiere die Fahrt als GPX-Track.");
   const trk = doc.getElementsByTagNameNS("*", "trk")[0];
   const name = (trk && child(trk, "name")) || child(doc.documentElement, "name") || fname.replace(/\.gpx$/i, "");
+  const gain = elevGain(pts.map(p => p.ele));
   const out = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
     const a = out[out.length - 1], b = pts[i];
     if (i === pts.length - 1 || hav(a.lat, a.lon, b.lat, b.lon) >= 15) out.push(b);
   }
-  return { name, pts: out };
+  return { name, pts: out, gain };
 }
 
 /* ---------- Auswertung einer Fahrt ---------- */
@@ -327,11 +338,10 @@ function buildRide(raw) {
     s = Math.min(s, p[i].lat); nn = Math.max(nn, p[i].lat); w = Math.min(w, p[i].lon); e = Math.max(e, p[i].lon);
   }
   const hasTime = p.every(q => q.t != null) && p[n - 1].t > p[0].t;
-  let dist = 0, gain = 0, moving = 0, base = p[0].ele, jump = false;
+  let dist = 0, moving = 0, jump = false;
   const cum = [0];
   for (let i = 1; i < n; i++) {
     const d = hav(p[i - 1].lat, p[i - 1].lon, p[i].lat, p[i].lon); dist += d; cum.push(dist);
-    if (p[i].ele != null) { if (base == null) base = p[i].ele; else if (p[i].ele - base > 3) { gain += p[i].ele - base; base = p[i].ele; } else if (base - p[i].ele > 3) base = p[i].ele; }
     if (hasTime) {
       const dt = (p[i].t - p[i - 1].t) / 1000;
       if (dt > 0) { const v = d / dt * 3.6; if (v > 3 && dt < 600) moving += dt; if (d > 1000 && v > 150) jump = true; }
@@ -347,6 +357,7 @@ function buildRide(raw) {
       if (dt >= 60) sustained = Math.max(sustained, (cum[b] - cum[a]) / dt * 3.6);
     }
   }
+  const gain = typeof raw.gain === "number" ? raw.gain : elevGain(p.map(q => q.ele));
   const avg = moving > 0 ? dist / moving * 3.6 : 0;
   const flags = [];
   if (dist / 1000 < LIMITS.minKm) flags.push({ bad: true, text: "Kürzer als 1 km" });
@@ -464,7 +475,7 @@ function drawCells() {
   state.owners.forEach(o => { if (!byRider.has(o.rider)) byRider.set(o.rider, []); byRider.get(o.rider).push(hexLatLngs(o.q, o.r, .97)); });
   byRider.forEach((polys, rider) => {
     const c = colorOf(rider);
-    L.polygon(polys, { renderer: rend.cells, color: c, weight: 1.2, opacity: .9, fillColor: c, fillOpacity: .28, interactive: false }).addTo(gCells);
+    L.polygon(polys, { renderer: rend.cells, color: c, weight: 2.2, opacity: 1, fillColor: c, fillOpacity: .35, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
@@ -550,7 +561,7 @@ function refresh() { recompute(); render(); drawAll(); }
 /* ---------- Upload ---------- */
 function persist() {
   const ups = state.rides.filter(r => r.source === "upload").map(r => ({
-    id: r.id, name: r.name, rider: r.rider, imported: r.imported,
+    id: r.id, name: r.name, rider: r.rider, imported: r.imported, gain: r.stats.gain,
     pts: r.pts.map(p => [Math.round(p.lat * 1e6) / 1e6, Math.round(p.lon * 1e6) / 1e6, p.t, p.ele == null ? null : Math.round(p.ele * 10) / 10])
   }));
   return save(STORE, ups);
@@ -561,8 +572,8 @@ async function handleFiles(files) {
   const added = [], errors = [];
   for (const f of files) {
     try {
-      const { name, pts } = parseGpx(await f.text(), f.name);
-      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider, source: "upload", imported: Date.now(), pts };
+      const { name, pts, gain } = parseGpx(await f.text(), f.name);
+      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider, source: "upload", imported: Date.now(), pts, gain };
       const ride = buildRide(raw); state.rides.push(ride); added.push(ride);
     } catch (e) { errors.push(`${f.name}: ${e.message}`); }
   }
@@ -617,7 +628,7 @@ bases[state.base].addTo(map);
 const stored = load(STORE, []);
 state.rides = SAMPLES.map(buildRide);
 (Array.isArray(stored) ? stored : []).forEach(u => {
-  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", imported: u.imported, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
+  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", imported: u.imported, gain: u.gain, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
 });
 readColors(); recompute(); render(); drawAll(); fit();
 })();
