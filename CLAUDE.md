@@ -1,0 +1,46 @@
+# Turf Ride
+
+Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechsecke) auf der Karte erobern. Idee ähnlich der Lauf-App INTVL, aber fürs Rennrad.
+
+## Stand
+
+- Prototyp, eine einzige Datei: `index.html` (HTML, CSS und JS inline, kein Build-Schritt).
+- Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
+- Kein Backend, keine Konten: Fahrten und Einstellungen liegen nur im `localStorage` des jeweiligen Browsers.
+- Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
+
+## Technik
+
+- Karte: Leaflet 1.9.4 von cdnjs. Kartenstile: CyclOSM (Standard) und OpenTopoMap, umschaltbar.
+- Raster: eigenes Sechseck-Raster (pointy-top, axiale Koordinaten) in Web-Mercator-Einheiten. Kantenlänge wählbar 250 m, 500 m (Standard) oder 1 km, umgerechnet über `cos(latRef)`. Später durch H3 ersetzen.
+- `localStorage`-Schlüssel: `rr-rides-v1` (hochgeladene Fahrten), `rr-prefs-v2` (Einstellungen). Bei inkompatiblen Änderungen Versionsnummer erhöhen.
+- Beispielfahrten werden im Code erzeugt (`makeSample`), sind ausgedacht und folgen keinen Straßen. Sie sind als „Beispiel“ markiert und abschaltbar.
+
+## Spielregeln (so umgesetzt)
+
+- Jedes Feld, durch das eine Strecke führt, zählt. Wer zuletzt (nach Datum) durch ein Feld fährt, dem gehört es.
+- Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
+- Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist pro Fahrt zufällig um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann.
+- „Du fährst als“: Der Name dort gilt als der eigene Spieler (oben „Deine Felder“, in der Rangliste „(du)“).
+- Hochladen in zwei Schritten: Vorschau mit Fahrer und Rad-Art (Rennrad, Gravel, Mountainbike, E-Bike), erst „Fahrt hochladen“ speichert. Die Rad-Art wird aus `<trk><type>` der GPX vorausgewählt.
+
+## Berechnungen (abgeglichen mit Garmin Connect)
+
+- Distanz: Haversine über alle Punkte. Danach werden Punkte auf mindestens 15 m Abstand ausgedünnt.
+- Höhenmeter: aus allen Originalpunkten **vor** dem Ausdünnen, gleitender Mittelwert über 5 Punkte, dann 0,5-m-Schwelle. Bei einer echten Testfahrt (34,15 km) ergab das 163 hm, genau wie Garmin.
+- Ø-Tempo: nur Abschnitte über 3 km/h (Stopps herausgerechnet).
+
+## Arbeitsweise
+
+- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
+- Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
+- Nach jeder Änderung auf `main` pushen. Der Besitzer lädt dann mit Strg + F5 neu.
+
+## Ideen für später
+
+- Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
+- Import direkt aus Garmin, Wahoo oder Strava statt GPX-Datei
+- H3 als weltweit einheitliches Raster
+- Teams und Vereine, Felder verteidigen
+- Fahrten nachträglich bearbeiten (Fahrer, Rad-Art)
+- Echte App für iOS und Android (z. B. React Native oder Flutter)

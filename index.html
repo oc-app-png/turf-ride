@@ -122,6 +122,24 @@ aside { display: grid; gap: 14px; min-width: 0 }
 .del { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: .8rem; cursor: pointer; text-decoration: underline; padding: 2px 0 }
 .del:hover { color: var(--bad) }
 .empty { color: var(--muted); font-size: .9rem; margin: 0 }
+.pend-intro { margin: 0 0 10px; font-size: .9rem }
+.pend { border: 1px solid var(--accent); border-radius: 8px; padding: 12px; display: grid; gap: 10px; margin-bottom: 10px; min-width: 0 }
+.pend-head b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.pend-head small { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums }
+.pend .field { display: grid; gap: 4px }
+.pend .field > span { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
+.pend input[type="text"] { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); min-width: 0; width: 100% }
+.bikes { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0 }
+.bikes input { position: absolute; opacity: 0; pointer-events: none }
+.bikes label { padding: 5px 10px; border: 1px solid var(--line); border-radius: 99px; cursor: pointer; font-size: .86rem }
+.bikes input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600 }
+.bikes input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px }
+.pend .note { font-size: .8rem; color: var(--muted); margin: 0 }
+.pend .note.warn { color: var(--warn) }
+.actions { display: flex; gap: 8px; flex-wrap: wrap }
+.btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600 }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.btn:hover { border-color: var(--accent) }
 
 details summary { cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 1.2rem; text-transform: uppercase; letter-spacing: .03em; list-style: none }
 details summary::-webkit-details-marker { display: none }
@@ -153,6 +171,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
   <aside>
     <section class="panel">
       <h2>Fahrt hochladen</h2>
+      <div id="uploadArea">
       <label class="drop" id="drop" for="file">
         <input type="file" id="file" accept=".gpx,application/gpx+xml" multiple>
         <strong>GPX-Datei hierher ziehen</strong>
@@ -163,6 +182,8 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <input type="text" id="rider" list="riderList" value="Du" autocomplete="off">
         <datalist id="riderList"></datalist>
       </div>
+      </div>
+      <div id="pending" hidden></div>
       <p class="msg" id="msg" role="status"></p>
       <p class="hint">Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.</p>
     </section>
@@ -309,6 +330,16 @@ function makeSample(o) {
   });
   return { id: o.id, name: o.name, rider: o.rider, source: "sample", pts };
 }
+const BIKES = { road: "Rennrad", gravel: "Gravel", mtb: "Mountainbike", ebike: "E-Bike" };
+function guessBike(t) {
+  t = (t || "").toLowerCase();
+  if (/e[_ -]?bike|ebike|e_bik|electric/.test(t)) return { bike: "ebike", known: true };
+  if (/mountain|mtb/.test(t)) return { bike: "mtb", known: true };
+  if (/gravel|cyclocross|cx/.test(t)) return { bike: "gravel", known: true };
+  if (/road|cycl|bik|ride|^1$/.test(t)) return { bike: "road", known: true };
+  return { bike: "road", known: false, other: !!t };
+}
+
 const SAMPLES = [
   { id: "s1", name: "Samstagsrunde", rider: "Du", seed: 11, lat: 48.05, lon: 11.40, km: 12, wps: 7, base: 28, hilly: 1, start: "2026-10-17T09:12:00" },
   { id: "s2", name: "Lenas Hügelrunde", rider: "Lena", seed: 27, lat: 48.02, lon: 11.30, km: 9, wps: 6, base: 26, hilly: 1.4, start: "2026-10-24T10:05:00" },
@@ -336,7 +367,8 @@ function parseGpx(text, fname) {
     const a = out[out.length - 1], b = pts[i];
     if (i === pts.length - 1 || hav(a.lat, a.lon, b.lat, b.lon) >= 15) out.push(b);
   }
-  return { name, pts: out, gain };
+  const type = (trk && child(trk, "type")) || "";
+  return { name, pts: out, gain, type };
 }
 
 /* ---------- Auswertung einer Fahrt ---------- */
@@ -374,6 +406,7 @@ function buildRide(raw) {
   if (hasTime && avg > LIMITS.avg) flags.push({ bad: true, text: `Ø ${nf(avg, 1)} km/h: zu schnell fürs Rennrad` });
   else if (hasTime && sustained > LIMITS.sustained) flags.push({ bad: true, text: `${nf(sustained)} km/h über eine Minute` });
   if (jump) flags.push({ bad: true, text: "GPS-Sprung in der Aufzeichnung" });
+  if (raw.bike === "ebike") flags.push({ bad: true, text: "E-Bike zählt nicht für Felder" });
   if (!hasTime) flags.push({ bad: false, text: "Keine Zeitstempel: Tempo nicht prüfbar" });
   return Object.assign({}, raw, {
     xy, bounds: L.latLngBounds([s, w], [nn, e]),
@@ -483,7 +516,7 @@ map.on("baselayerchange", e => { state.base = e.layer === bases.topo ? "topo" : 
 
 ["grid", "cells", "routes", "pick"].forEach((n, i) => { map.createPane(n).style.zIndex = 410 + i * 10; });
 const rend = { grid: L.canvas({ pane: "grid" }), cells: L.canvas({ pane: "cells" }), routes: L.canvas({ pane: "routes" }), pick: L.svg({ pane: "pick" }) };
-const gGrid = L.layerGroup().addTo(map), gCells = L.layerGroup().addTo(map), gRoutes = L.layerGroup().addTo(map), gPick = L.layerGroup().addTo(map);
+const gGrid = L.layerGroup().addTo(map), gCells = L.layerGroup().addTo(map), gRoutes = L.layerGroup().addTo(map), gPick = L.layerGroup().addTo(map), gPreview = L.layerGroup().addTo(map);
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue("--" + n).trim();
@@ -572,7 +605,7 @@ function render() {
     return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
       <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
         <span class="dot" style="background:${colorVar(r.rider)}"></span>
-        <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)}</small></span>
+        <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)} · ${BIKES[r.bike || "road"]}</small></span>
       </button>
       <div class="nums"><span><b>${nf(st.km, 1)}</b> km</span><span><b>${nf(st.gain)}</b> hm</span>${st.hasTime ? `<span>Ø <b>${nf(st.avg, 1)}</b> km/h</span>` : ""}<span><b>${nf(r.cells ? r.cells.size : 0)}</b> Felder</span></div>
       <div class="chips">${chips.join("")}${r.source === "upload" ? `<button type="button" class="del" data-act="del">Löschen</button>` : ""}</div>
@@ -599,34 +632,83 @@ function refresh() { recompute(); render(); drawAll(); }
 /* ---------- Upload ---------- */
 function persist() {
   const ups = state.rides.filter(r => r.source === "upload").map(r => ({
-    id: r.id, name: r.name, rider: r.rider, imported: r.imported, gain: r.stats.gain,
+    id: r.id, name: r.name, rider: r.rider, bike: r.bike || "road", imported: r.imported, gain: r.stats.gain,
     pts: r.pts.map(p => [Math.round(p.lat * 1e6) / 1e6, Math.round(p.lon * 1e6) / 1e6, p.t, p.ele == null ? null : Math.round(p.ele * 10) / 10])
   }));
   return save(STORE, ups);
 }
 function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
+/* Hochladen in zwei Schritten: erst prüfen (Fahrer, Rad-Art), dann bestätigen. */
+let pending = [];
 async function handleFiles(files) {
   setMe();
-  const rider = state.me;
-  const added = [], errors = [];
+  const errors = [];
+  pending = [];
   for (const f of files) {
     try {
-      const { name, pts, gain } = parseGpx(await f.text(), f.name);
-      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider, source: "upload", imported: Date.now(), pts, gain };
-      const ride = buildRide(raw); state.rides.push(ride); added.push(ride);
+      const { name, pts, gain, type } = parseGpx(await f.text(), f.name);
+      const g = guessBike(type);
+      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider: state.me, bike: g.bike, source: "upload", imported: Date.now(), pts, gain };
+      pending.push({ raw, type, guess: g, preview: buildRide(raw) });
     } catch (e) { errors.push(`${f.name}: ${e.message}`); }
   }
-  if (added.length) {
-    const one = added[added.length - 1];
-    state.sel = added.length === 1 ? one : null; state.cell = null;
-    const stored = persist();
-    refresh(); fit(added);
-    const okText = added.length === 1
-      ? (one.stats.valid ? `„${one.name}“ hinzugefügt: ${nf(one.newCells)} neue Felder, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ hinzugefügt, aber nicht gewertet.`)
-      : `${added.length} Fahrten hinzugefügt.`;
-    setMsg(okText + (stored ? "" : " Speichern im Browser hat nicht geklappt; nach dem Neuladen ist sie weg.") + (errors.length ? " " + errors.join(" ") : ""), errors.length ? "err" : "good");
-  } else if (errors.length) setMsg(errors.join(" "), "err");
   $("file").value = "";
+  setMsg(errors.join(" "), errors.length ? "err" : "");
+  if (pending.length) showPending();
+}
+function pendChips(pr, bike) {
+  const f = pr.preview.stats.flags.filter(x => !/E-Bike/.test(x.text));
+  if (bike === "ebike") f.unshift({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  return f.map(x => `<span class="chip ${x.bad ? "bad" : "warn"}">${x.bad ? "Nicht gewertet: " : ""}${esc(x.text)}</span>`).join("") || `<span class="chip ok">Wird gewertet</span>`;
+}
+function showPending() {
+  const n = pending.length;
+  $("pending").innerHTML = `<p class="pend-intro">Bitte prüfen und bestätigen. Gespeichert wird erst nach „Hochladen“.</p>` + pending.map((pr, i) => {
+    const st = pr.preview.stats, g = pr.guess;
+    const note = g.known ? `Aus der Datei erkannt: ${BIKES[g.bike]}${pr.type ? ` („${esc(pr.type)}“)` : ""}`
+      : g.other ? `Laut Datei: „${esc(pr.type)}“. Ist das wirklich eine Radfahrt?` : "Rad-Art steht nicht in der Datei. Bitte wählen.";
+    return `<div class="pend" data-i="${i}">
+      <div class="pend-head"><b>${esc(pr.raw.name)}</b><small>${df(pr.preview.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm${st.hasTime ? ` · Ø ${nf(st.avg, 1)} km/h` : ""}</small></div>
+      <label class="field"><span>Fahrer</span><input type="text" class="p-rider" id="pRider${i}" list="riderList" value="${esc(pr.raw.rider)}" autocomplete="off"></label>
+      <div class="field"><span id="pBikeL${i}">Rad</span>
+        <fieldset class="bikes" aria-labelledby="pBikeL${i}">${Object.entries(BIKES).map(([k, v]) =>
+          `<input type="radio" name="pBike${i}" id="pBike${i}${k}" value="${k}"${k === pr.raw.bike ? " checked" : ""}><label for="pBike${i}${k}">${v}</label>`).join("")}</fieldset>
+        <p class="note${g.known ? "" : " warn"}">${note}</p>
+      </div>
+      <div class="chips p-chips">${pendChips(pr, pr.raw.bike)}</div>
+    </div>`;
+  }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
+  $("uploadArea").hidden = true; $("pending").hidden = false;
+  $("pending").querySelectorAll(".bikes input").forEach(inp => inp.addEventListener("change", () => {
+    const box = inp.closest(".pend"); box.querySelector(".p-chips").innerHTML = pendChips(pending[+box.dataset.i], inp.value);
+  }));
+  $("pOk").onclick = confirmPending;
+  $("pCancel").onclick = () => { closePending(); setMsg("Hochladen abgebrochen. Nichts wurde gespeichert."); };
+  gPreview.clearLayers();
+  pending.forEach(pr => L.polyline(pr.raw.pts.map(q => [q.lat, q.lon]), { color: "#111820", weight: 3, dashArray: "6 6", opacity: .85, interactive: false }).addTo(gPreview));
+  fit(pending.map(pr => pr.preview));
+  $("pRider0").focus();
+}
+function closePending() {
+  pending = []; gPreview.clearLayers();
+  $("pending").hidden = true; $("pending").innerHTML = ""; $("uploadArea").hidden = false;
+}
+function confirmPending() {
+  const added = pending.map((pr, i) => {
+    const rider = ($("pRider" + i).value || "").trim() || state.me;
+    const bike = ($("pending").querySelector(`input[name="pBike${i}"]:checked`) || {}).value || "road";
+    const ride = buildRide(Object.assign({}, pr.raw, { rider, bike }));
+    state.rides.push(ride); return ride;
+  });
+  closePending();
+  const one = added[added.length - 1];
+  state.sel = added.length === 1 ? one : null; state.cell = null;
+  const stored = persist();
+  refresh(); fit(added);
+  const okText = added.length === 1
+    ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.newCells)} neue Felder, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
+    : `${added.length} Fahrten gespeichert.`;
+  setMsg(okText + (stored ? "" : " Speichern im Browser hat nicht geklappt; nach dem Neuladen ist sie weg."), "good");
 }
 
 /* ---------- Ereignisse ---------- */
@@ -679,7 +761,7 @@ bases[state.base].addTo(map);
 const stored = load(STORE, []);
 state.rides = SAMPLES.map(buildRide);
 (Array.isArray(stored) ? stored : []).forEach(u => {
-  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", imported: u.imported, gain: u.gain, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
+  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", bike: u.bike || "road", imported: u.imported, gain: u.gain, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
 });
 readColors(); recompute(); render(); drawAll(); fit();
 })();
