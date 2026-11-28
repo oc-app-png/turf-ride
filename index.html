@@ -141,8 +141,8 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
   <section class="map-wrap" aria-label="Revierkarte">
     <div id="map"></div>
     <div class="hud">
-      <div class="stat you"><b id="hYou">0</b><small>Deine Felder</small></div>
-      <div class="stat"><b id="hArea">0</b><small>Dein km²</small></div>
+      <div class="stat you"><b id="hYou">0</b><small id="hYouL">Deine Felder</small></div>
+      <div class="stat"><b id="hArea">0</b><small id="hAreaL">Dein km²</small></div>
       <div class="stat"><b id="hAll">0</b><small>Alle Felder</small></div>
     </div>
     <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
@@ -159,7 +159,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <small>oder tippen zum Auswählen · mehrere Dateien möglich</small>
       </label>
       <div class="row">
-        <label for="rider">Fahrer</label>
+        <label for="rider">Du fährst als</label>
         <input type="text" id="rider" list="riderList" value="Du" autocomplete="off">
         <datalist id="riderList"></datalist>
       </div>
@@ -229,7 +229,7 @@ if (!window.L) {
 const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
 const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
 const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
-const state = { rides: [], edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { rides: [], me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
 let colors = {};
 
 /* ---------- Helpers ---------- */
@@ -421,7 +421,7 @@ function cellsOf(ride) {
 
 /* ---------- Revier berechnen ---------- */
 const active = () => state.rides.filter(r => r.source !== "sample" || state.showSamples);
-function riders() { const list = ["Du"]; state.rides.forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
+function riders() { const list = [state.me]; state.rides.forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
 const colorVar = name => `var(--p${riders().indexOf(name) % 6 + 1})`;
 const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
 function recompute() {
@@ -551,13 +551,15 @@ function render() {
   const act = active(), counts = new Map(), rideCount = new Map(), cellArea = 1.5 * SQ3 * state.edge ** 2 / 1e6;
   state.owners.forEach(o => counts.set(o.rider, (counts.get(o.rider) || 0) + 1));
   act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
-  const you = counts.get("Du") || 0;
+  const you = counts.get(state.me) || 0, du = ["du", "ich"].includes(state.me.toLowerCase());
+  $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
+  $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
   $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1); $("hAll").textContent = nf(state.owners.size);
 
   const board = [...rideCount.keys()].map(n => ({ n, c: counts.get(n) || 0, rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
     <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
-      <span class="nm">${esc(b.n)} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
+      <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
       <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
     : `<li class="empty">Noch keine Fahrten.</li>`;
 
@@ -604,7 +606,8 @@ function persist() {
 }
 function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
 async function handleFiles(files) {
-  const rider = ($("rider").value || "").trim() || "Du";
+  setMe();
+  const rider = state.me;
   const added = [], errors = [];
   for (const f of files) {
     try {
@@ -627,6 +630,13 @@ async function handleFiles(files) {
 }
 
 /* ---------- Ereignisse ---------- */
+function setMe() {
+  const v = ($("rider").value || "").trim() || "Du";
+  if (v === state.me) return;
+  state.me = v; savePrefs(); render(); drawAll();
+}
+$("rider").addEventListener("change", setMe);
+$("rider").addEventListener("blur", setMe);
 $("file").addEventListener("change", e => handleFiles([...e.target.files]));
 const drop = $("drop");
 ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -642,7 +652,7 @@ document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener(
   state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
 }));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
-function savePrefs() { save(PREFS, { edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
+function savePrefs() { save(PREFS, { me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
@@ -661,6 +671,7 @@ try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =
 /* ---------- Start ---------- */
 const prefs = load(PREFS, {});
 if ([250, 500, 1000].includes(prefs.edge)) { state.edge = prefs.edge; $("e" + prefs.edge).checked = true; }
+if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(); $("rider").value = state.me; }
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
 if (prefs.base === "topo") state.base = "topo";
