@@ -7,6 +7,7 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 - Prototyp, eine einzige Datei: `index.html` (HTML, CSS und JS inline, kein Build-Schritt).
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
 - Kein Backend, keine Konten: Fahrten und Einstellungen liegen nur im `localStorage` des jeweiligen Browsers.
+- Entscheidung des Besitzers: **vorerst Web-Version bleiben** und dort alle Features einbauen. Native App (iOS/Android) erst später.
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
 
 ## Technik
