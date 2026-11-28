@@ -26,6 +26,7 @@
 /* Fahrerfarben bleiben in beiden Modi gleich, weil die Kartenbilder immer hell sind. */
 
 * { box-sizing: border-box }
+[hidden] { display: none !important }
 html, body { margin: 0 }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; }
@@ -124,20 +125,25 @@ aside { display: grid; gap: 14px; min-width: 0 }
 .del:hover { color: var(--bad) }
 .del.edit-btn:hover { color: var(--accent) }
 .ride .editor { display: grid; gap: 10px; padding-top: 4px }
+.rpick { display: grid; gap: 6px }
+.rpick .new-row { display: flex; gap: 6px }
+.rpick .new-row input { flex: 1 1 auto }
+.testmode { border-style: dashed }
+.tm-intro { margin: 0 0 12px }
 .empty { color: var(--muted); font-size: .9rem; margin: 0 }
 .pend-intro { margin: 0 0 10px; font-size: .9rem }
 .pend { border: 1px solid var(--accent); border-radius: 8px; padding: 12px; display: grid; gap: 10px; margin-bottom: 10px; min-width: 0 }
 .pend-head b { display: block; font-weight: 600; overflow-wrap: anywhere }
 .pend-head small { color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums }
-.pend .field, .editor .field { display: grid; gap: 4px }
-.pend .field > span, .editor .field > span { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
-.pend input[type="text"], .editor input[type="text"] { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); min-width: 0; width: 100% }
+.field { display: grid; gap: 4px }
+.field > span { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
+.pend input[type="text"], .editor input[type="text"], .rpick input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); min-width: 0; width: 100% }
 .pstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
 .pstats div { background: var(--bg); border-radius: 7px; padding: 6px 8px; min-width: 0 }
 .pstats b { display: block; font-family: var(--f-display); font-weight: 700; font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums }
 .pstats small { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
 @media (max-width: 360px) { .pstats { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-.pend select, .editor select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-weight: 600; font-size: 1rem; cursor: pointer }
+.pend select, .editor select, .rpick select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-weight: 600; font-size: 1rem; cursor: pointer }
 .pend select.need { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) }
 .pend .note { font-size: .8rem; color: var(--muted); margin: 0 }
 .pend .note.warn { color: var(--warn) }
@@ -182,11 +188,6 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <strong>GPX-Datei hierher ziehen</strong>
         <small>oder tippen zum Auswählen · mehrere Dateien möglich</small>
       </label>
-      <div class="row">
-        <label for="rider">Du fährst als</label>
-        <input type="text" id="rider" list="riderList" value="Du" autocomplete="off">
-        <datalist id="riderList"></datalist>
-      </div>
       </div>
       <div id="pending" hidden></div>
       <p class="msg" id="msg" role="status"></p>
@@ -221,6 +222,12 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     <section class="panel">
       <h2>Rangliste</h2>
       <ol class="board" id="board"></ol>
+    </section>
+
+    <section class="panel testmode">
+      <h2>Testmodus: Mitspieler</h2>
+      <p class="hint tm-intro">Solange es keine Konten gibt, spielst du hier mehrere Fahrer auf einem Gerät nach. Wer ausgewählt ist, gilt als „du“: Oben stehen seine Felder, und neue Fahrten sind für ihn vorausgewählt.</p>
+      <div class="field"><span id="meLbl">Du spielst gerade als</span><div id="mePick"></div></div>
     </section>
 
     <section class="panel">
@@ -461,7 +468,7 @@ function cellsOf(ride) {
 
 /* ---------- Revier berechnen ---------- */
 const active = () => state.rides.filter(r => r.source !== "sample" || state.showSamples);
-function riders() { const list = [state.me]; state.rides.forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
+function riders() { const list = [state.me]; active().forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
 const colorVar = name => `var(--p${riders().indexOf(name) % 6 + 1})`;
 const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
 function recompute() {
@@ -614,7 +621,7 @@ function render() {
       <div class="editor">
         <label class="field"><span>Name der Fahrt</span><input type="text" id="eName" value="${esc(r.name)}" autocomplete="off"></label>
         <label class="field"><span>Art der Fahrt</span><select id="eBike">${Object.entries(BIKES).map(([k, v]) => `<option value="${k}"${k === (r.bike || "road") ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <label class="field"><span>Fahrer</span><input type="text" id="eRider" list="riderList" value="${esc(r.rider)}" autocomplete="off"></label>
+        <div class="field"><span id="eRiderL">Fahrer</span>${riderPicker("eRider", r.rider)}</div>
         <div class="actions"><button type="button" class="btn primary" data-act="save">Speichern</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>
       </div>
     </li>`;
@@ -628,7 +635,7 @@ function render() {
     </li>`;
   }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
 
-  $("riderList").innerHTML = riders().map(n => `<option value="${esc(n)}"></option>`).join("");
+  renderMe();
   renderCell();
 }
 function renderCell() {
@@ -654,10 +661,34 @@ function persist() {
   return save(STORE, ups);
 }
 function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
+/* Fahrer-Auswahl: Dropdown mit vorhandenen Fahrern und „Neuer Fahrer …“ */
+function riderPicker(id, current, withApply) {
+  const list = riders(); if (!list.includes(current)) list.push(current);
+  return `<div class="rpick"><select id="${id}" class="rsel">${list.map(n => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__new">Neuer Fahrer …</option></select>
+    <div class="new-row" id="${id}Row" hidden><input type="text" id="${id}New" placeholder="Name des neuen Fahrers" autocomplete="off" aria-label="Name des neuen Fahrers">${withApply ? `<button type="button" class="btn primary" id="${id}Apply">Übernehmen</button>` : ""}</div></div>`;
+}
+function pickedRider(id) {
+  const sel = $(id); if (!sel) return null;
+  if (sel.value !== "__new") return sel.value;
+  return ($(id + "New").value || "").trim() || null;
+}
+document.addEventListener("change", e => {
+  if (!e.target.classList || !e.target.classList.contains("rsel")) return;
+  const row = $(e.target.id + "Row"), isNew = e.target.value === "__new";
+  row.hidden = !isNew; if (isNew) $(e.target.id + "New").focus();
+});
+function renderMe() {
+  $("mePick").innerHTML = riderPicker("me", state.me, true);
+  $("me").setAttribute("aria-labelledby", "meLbl");
+  $("me").addEventListener("change", () => { if ($("me").value !== "__new") setMe($("me").value); });
+  const apply = () => { const v = pickedRider("me"); if (v) setMe(v); else $("meNew").focus(); };
+  $("meApply").addEventListener("click", apply);
+  $("meNew").addEventListener("keydown", e => { if (e.key === "Enter") apply(); });
+}
+
 /* Hochladen in zwei Schritten: erst prüfen (Fahrer, Rad-Art), dann bestätigen. */
 let pending = [];
 async function handleFiles(files) {
-  setMe();
   const errors = [];
   pending = [];
   for (const f of files) {
@@ -702,7 +733,7 @@ function showPending() {
       <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
       <p class="note${g.known ? "" : " warn"}">${note}</p>
       <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
-      <label class="field"><span>Fahrer</span><input type="text" class="p-rider" id="pRider${i}" list="riderList" value="${esc(pr.raw.rider)}" autocomplete="off"></label>
+      <div class="field"><span id="pRiderL${i}">Fahrer</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>
     </div>`;
   }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
   $("uploadArea").hidden = true; $("pending").hidden = false;
@@ -715,6 +746,7 @@ function showPending() {
   gPreview.clearLayers();
   pending.forEach(pr => L.polyline(pr.raw.pts.map(q => [q.lat, q.lon]), { color: "#111820", weight: 3, dashArray: "6 6", opacity: .85, interactive: false }).addTo(gPreview));
   fit(pending.map(pr => pr.preview));
+  pending.forEach((_, i) => $("pRider" + i).setAttribute("aria-labelledby", "pRiderL" + i));
   $("pBike0").focus();
 }
 function closePending() {
@@ -724,9 +756,11 @@ function closePending() {
 function confirmPending() {
   const missing = [...$("pending").querySelectorAll(".p-bike")].find(sel => !sel.value);
   if (missing) { missing.classList.add("need"); missing.focus(); setMsg("Bitte wähle die Art der Fahrt aus.", "err"); return; }
+  const noName = pending.findIndex((_, i) => !pickedRider("pRider" + i));
+  if (noName >= 0) { $("pRider" + noName + "New").focus(); setMsg("Bitte gib den Namen des neuen Fahrers ein.", "err"); return; }
   setMsg("");
   const added = pending.map((pr, i) => {
-    const rider = ($("pRider" + i).value || "").trim() || state.me;
+    const rider = pickedRider("pRider" + i);
     const bike = $("pBike" + i).value || "road";
     const ride = buildRide(Object.assign({}, pr.raw, { rider, bike }));
     state.rides.push(ride); return ride;
@@ -743,13 +777,12 @@ function confirmPending() {
 }
 
 /* ---------- Ereignisse ---------- */
-function setMe() {
-  const v = ($("rider").value || "").trim() || "Du";
-  if (v === state.me) return;
+function setMe(v) {
+  v = (v || "").trim() || "Du";
+  if (v === state.me) { render(); return; }
   state.me = v; savePrefs(); render(); drawAll();
+  setMsg(`Du spielst jetzt als ${v}.`);
 }
-$("rider").addEventListener("change", setMe);
-$("rider").addEventListener("blur", setMe);
 $("file").addEventListener("change", e => handleFiles([...e.target.files]));
 const drop = $("drop");
 ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
@@ -775,12 +808,14 @@ $("rides").addEventListener("click", e => {
     if (state.sel) fit([ride]);
   } else if (btn.dataset.act === "edit") {
     state.editId = ride.id; render();
+    if ($("eRider")) $("eRider").setAttribute("aria-labelledby", "eRiderL");
     const el = $("eBike"); if (el) el.focus();
   } else if (btn.dataset.act === "cancel") {
     state.editId = null; render();
   } else if (btn.dataset.act === "save") {
     const name = ($("eName").value || "").trim() || ride.name;
-    const rider = ($("eRider").value || "").trim() || ride.rider;
+    const rider = pickedRider("eRider");
+    if (!rider) { $("eRiderNew").focus(); return; }
     const bike = $("eBike").value || "road";
     const changed = name !== ride.name || rider !== ride.rider || bike !== (ride.bike || "road");
     state.editId = null;
@@ -806,7 +841,7 @@ if ([250, 500, 1000].includes(prefs.edge)) { state.edge = prefs.edge; $("e" + pr
 state.salt = typeof prefs.salt === "string" && prefs.salt ? prefs.salt
   : (() => { try { return [...crypto.getRandomValues(new Uint32Array(4))].map(x => x.toString(36)).join(""); } catch { return Math.random().toString(36).slice(2) + Date.now().toString(36); } })();
 if (!prefs.salt) savePrefs();
-if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(); $("rider").value = state.me; }
+if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(); }
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
 if (prefs.base === "topo") state.base = "topo";
