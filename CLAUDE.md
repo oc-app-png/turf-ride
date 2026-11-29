@@ -41,11 +41,45 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
 - Nach jeder Änderung auf `main` pushen. Der Besitzer lädt dann mit Strg + F5 neu.
 
+## Entschieden, aber noch nicht eingebaut
+
+### Besitz eines Felds (ersetzt „wer zuletzt fährt“)
+- Jedes Feld hat eine eigene **Feld-Rangliste**: Fahrten in den letzten 4 Wochen, höchstens 1 pro Person und Tag. Kein Frische-Bonus, damit man von „Fahrten“ statt „Punkten“ sprechen kann.
+- **Erobern nur durch Fahren:** Wer durchfährt und danach in der Feld-Rangliste **ganz oben** steht, bekommt das Feld. Gleichstand gewinnt der Besitz.
+- **Platzhirsch:** Ohne Fahrt wechselt nie etwas, auch wenn der Besitz dort nicht mehr fährt.
+- Für Nutzer*innen erklärt in einem Satz: „Fährst du durch ein Feld und stehst danach in seiner Rangliste ganz oben, gehört es dir. Sonst bleibt es, wem es gehört.“
+- Abgelehnt: Punkte-Verfall (Modell B), Lebenspunkte/Verteidigung, Schutzzeit, Hotspots, Zustand „offen“ (Besitz verliert Feld ohne Fahrt).
+- Noch offen: Zählweise Tage, Wochen oder höchstens 2 Fahrten pro Woche (gegen unerreichbare Vielfahrer*innen).
+
+### Anzeige und Hinweise
+- Beim Antippen eines Felds: Platz 1 (Besitz, „Gehört dir“ bei sich selbst), Platz 2 (nächste Herausforder*in), eigener Platz mit der Person direkt davor. Auch bei vielen Nutzer*innen nicht die ganze Liste.
+- **Knapp-dran-Hinweise für beide Seiten:** „Achtung, Pablo ist dir auf den Fersen“ und „Nur noch 1 Fahrt, dann gehört dir das Feld“. In der Web-Version beim Feld und als Liste „Umkämpfte Felder“, Benachrichtigungen erst mit Konten.
+- **Entdecker*in-Ehre:** Wer ein Feld als erste Person befahren hat, wird dort dauerhaft genannt.
+- **Meine Karte:** eigener Bereich ohne Wettbewerb, nur die eigenen jemals gefahrenen Felder und Strecken.
+
+### Umschließen (Idee des Besitzers, noch in Diskussion)
+- Freie Felder, die komplett von eigenen Feldern umgeben sind, gehören auch einem. Belohnt große Runden.
+- Mit der Feld-Rangliste sind umschlossene Felder automatisch „schwach“: Der Besitz hat dort 0 Fahrten, wer durchfährt, übernimmt sofort. So wird großen Runden innen etwas abgenommen.
+- Offen: Obergrenze ja/nein, Umgang mit Feldern im Inneren, die schon jemand anderem gehören (Vorschlag: bleiben bei ihrem Besitz).
+
+### Zusammenhängende Reviere
+- Größtes zusammenhängendes Revier als mögliche Wertung. Für Teams wichtig, weil Lücken zwischen Gebieten gemeinsam geschlossen werden.
+
+### Teams
+- Team-Revier entsteht **nur aus Gruppenfahrten**: mindestens 2 Team-Mitglieder gleichzeitig am selben Ort (z. B. Start innerhalb von 15 Min. und mindestens 70 % der Fahrt höchstens 200 m auseinander). Getrennt fahren bringt dem Team nichts.
+- **Gruppengröße zählt positiv:** Größere Gruppen erobern einen breiteren Streifen (1–2 Personen: nur die Strecke, 3–5: plus Nachbarfelder, 6+: noch eine Reihe mehr). Später eventuell zusätzlich: Eine Gruppenfahrt zählt in der Feld-Rangliste so viel wie die Zahl der Teilnehmenden.
+- Mit Konten auf Schummeln achten (dieselbe GPX-Datei unter mehreren Namen).
+
+### Person und Team gleichzeitig
+- Jede Fahrt zählt immer voll für die einzelne Person: km, hm, Entdeckt, eigenes Revier, Meine Karte.
+- Der Gruppen-Vorteil gilt nur fürs Team.
+- Jedes Feld hat eine Personen-Rangliste und eine Team-Rangliste. Kartenansicht umschaltbar: **Ich / Team / Meine Karte**.
+- Persönliche Team-Statistiken: Anzahl Gruppenfahrten, eigener Beitrag zum Team-Revier, häufigste*r Mitfahrer*in.
+
 ## Ideen für später
 
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
 - Import direkt aus Garmin, Wahoo oder Strava statt GPX-Datei
 - H3 als weltweit einheitliches Raster
-- **Offen (Besitzer entscheidet):** Besitz nach Punkten statt „zuletzt gefahren“, damit auf beliebten Strecken nicht immer die letzte Person gewinnt. Modell A: Fahrten der letzten 4 Wochen zählen gleich, max. 1 Punkt pro Person/Tag/Feld, Gleichstand bleibt beim bisherigen Besitz. Modell B: Punkte verfallen (Halbwertszeit z. B. 14 Tage). Empfehlung war A. Abgelehnt: Lebenspunkte/Verteidigung, Schutzzeit, Hotspots.
-- **Teams/Gruppen** (dem Besitzer wichtig, stärkt das Gruppengefühl): beliebte Strecken als Revier einer Gruppe. Später genauer besprechen, braucht eigentlich Konten.
+- Platzhirsch-Titel („Gehört dir seit 43 Tagen“)
 - Echte App für iOS und Android (z. B. React Native oder Flutter)
