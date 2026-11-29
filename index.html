@@ -8,12 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261129-2256">
 </head>
 <body>
 <header class="top">
   <h1 class="brand">Turf <span>Ride</span></h1>
-  <span class="tag">Prototyp · Fahr dein Revier</span>
+  <span class="tag">Prototyp · Fahr dein Revier · <span id="appVersion">Stand 29.11.2026, 22:56</span></span>
 </header>
 
 <main class="app">
@@ -25,6 +25,7 @@
       <div class="stat"><b id="hDisc">0</b><small id="hDiscL">Entdeckt</small></div>
     </div>
     <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
+    <button type="button" class="fitbtn locbtn" id="zLoc" title="Mein Standort" aria-label="Zu meinem Standort">◎</button>
     <div class="tilewarn" id="tileWarn" hidden></div>
     <div class="selbar" id="selBar" hidden></div>
     <div class="selbar autonote" id="autoNote" role="status" hidden></div>
@@ -149,19 +150,19 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="js/util.js"></script>
-<script src="js/state.js"></script>
-<script src="js/grid.js"></script>
-<script src="js/gpx.js"></script>
-<script src="js/ride.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/map.js"></script>
+<script src="js/util.js?v=20261129-2256"></script>
+<script src="js/state.js?v=20261129-2256"></script>
+<script src="js/grid.js?v=20261129-2256"></script>
+<script src="js/gpx.js?v=20261129-2256"></script>
+<script src="js/ride.js?v=20261129-2256"></script>
+<script src="js/rules.js?v=20261129-2256"></script>
+<script src="js/map.js?v=20261129-2256"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="js/importer.js"></script>
-<script src="js/intervals.js"></script>
-<script src="js/backend.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/account.js"></script>
-<script src="js/main.js"></script>
+<script src="js/importer.js?v=20261129-2256"></script>
+<script src="js/intervals.js?v=20261129-2256"></script>
+<script src="js/backend.js?v=20261129-2256"></script>
+<script src="js/ui.js?v=20261129-2256"></script>
+<script src="js/account.js?v=20261129-2256"></script>
+<script src="js/main.js?v=20261129-2256"></script>
 </body>
 </html>

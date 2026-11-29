@@ -33,6 +33,7 @@ function localUploads() {
 }
 function loadLocalRides() { state.rides = SAMPLES.map(buildRide).concat(localUploads()); }
 loadLocalRides();
-readColors(); recompute(); render(); drawAll(); fit();
+readColors(); recompute(); render(); drawAll(); initView();
+$("zLoc").onclick = () => locateMe();
 icuRender();
 acctInit();

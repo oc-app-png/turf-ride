@@ -111,7 +111,7 @@ let lastZoom = null;
 map.on("zoomend", () => { const z = map.getZoom(); if (z !== lastZoom) { lastZoom = z; drawCells(); } });
 /* Welche sichtbare Strecke liegt am Klickpunkt (höchstens 10 Pixel entfernt)? */
 function routeAt(latlng, pt) {
-  const tol = 10, pad = map.containerPointToLatLng([pt.x + tol, pt.y + tol]), pad0 = map.containerPointToLatLng([pt.x - tol, pt.y - tol]);
+  const tol = window.matchMedia && matchMedia("(pointer: coarse)").matches ? 18 : 10, pad = map.containerPointToLatLng([pt.x + tol, pt.y + tol]), pad0 = map.containerPointToLatLng([pt.x - tol, pt.y - tol]);
   const dLat = Math.abs(pad.lat - pad0.lat) / 2, dLng = Math.abs(pad.lng - pad0.lng) / 2;
   let best = null, bestD = tol;
   active().filter(r => state.view !== "mine" || r.rider === state.me).forEach(r => {
@@ -153,4 +153,40 @@ function fit(list) {
   const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
   list.forEach(r => b.extend(r.bounds));
   map.fitBounds(b, { paddingTopLeft: [20, 90], paddingBottomRight: [50, 30] });
+}
+
+/* Mauszeiger zur Hand, wenn er über einer Strecke steht (nur mit Maus) */
+let hoverT = 0;
+map.on("mousemove", e => {
+  const now = Date.now(); if (now - hoverT < 80) return; hoverT = now;
+  map.getContainer().style.cursor = routeAt(e.latlng, e.containerPoint) ? "pointer" : "";
+});
+
+/* ---------- Kartenausschnitt beim Öffnen ----------
+   Letzten Ausschnitt merken (nur im Browser) und beim Öffnen wiederherstellen; danach, wenn erlaubt, zum aktuellen Standort. */
+const VIEW_KEY = "tr-view-v1";
+let viewSaveT = null, locMarker = null;
+map.on("moveend", () => {
+  clearTimeout(viewSaveT);
+  viewSaveT = setTimeout(() => { const c = map.getCenter(); save(VIEW_KEY, { lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }, 400);
+});
+function initView() {
+  const v = load(VIEW_KEY, null);
+  if (v && isFinite(v.lat) && isFinite(v.lng)) map.setView([v.lat, v.lng], v.zoom || 12, { animate: false });
+  else fit();
+  locateMe({ quiet: true, zoom: v && v.zoom ? v.zoom : 12 });
+}
+/* Standort: wird nur im Browser verwendet, nie gespeichert oder hochgeladen */
+function locateMe({ quiet = false, zoom = null } = {}) {
+  if (!navigator.geolocation) { if (!quiet) setMsg("Dein Browser kann den Standort nicht bestimmen.", "err"); return; }
+  if (!quiet) setMsg("Standort wird bestimmt …");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    map.setView(ll, zoom || Math.max(map.getZoom(), 13));
+    if (locMarker) locMarker.setLatLng(ll);
+    else locMarker = L.circleMarker(ll, { pane: "pick", radius: 7, color: "#ffffff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1, interactive: false }).addTo(map);
+    if (!quiet) setMsg("");
+  }, err => {
+    if (!quiet) setMsg(err.code === 1 ? "Standort nicht freigegeben. Du kannst ihn in den Browser-Einstellungen für diese Seite erlauben." : "Dein Standort ist gerade nicht verfügbar.", "err");
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
 }

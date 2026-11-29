@@ -65,7 +65,7 @@ async function goOnline() {
   if (typeof closePending === "function" && pending.length) closePending();
   applyModeUI();
   acctStage = "member"; acctRender();
-  await reloadOnline(true);
+  await reloadOnline(false);   // Kartenausschnitt bleibt, wo er ist
   icuRender();
   icuAuto();
 }
