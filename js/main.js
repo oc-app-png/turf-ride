@@ -32,4 +32,5 @@ function localUploads() {
 function loadLocalRides() { state.rides = SAMPLES.map(buildRide).concat(localUploads()); }
 loadLocalRides();
 readColors(); recompute(); render(); drawAll(); fit();
+icuRender();
 acctInit();

@@ -1,0 +1,109 @@
+/* Turf Ride · intervals.js — Fahrten von Garmin über intervals.icu holen (Weg A: eigener API-Schlüssel).
+   Der Schlüssel bleibt nur im Browser (localStorage). Strecken werden im Browser geladen und gehen
+   denselben Weg wie hochgeladene Dateien: Vorschau, Doppelte überspringen, Privatzone, Speichern.
+   Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich,
+   die Reihenfolge der <script>-Tags in index.html ist wichtig. */
+"use strict";
+
+const ICU_STORE = "tr-icu-v1";
+const ICU_API = "https://intervals.icu/api/v1";
+// Radfahrten mit GPS; VirtualRide (Rolle, Zwift) hat keine Strecke
+const ICU_TYPES = { Ride: "road_biking", GravelRide: "gravel_cycling", MountainBikeRide: "mountain_biking", EBikeRide: "e_bike", EMountainBikeRide: "e_bike" };
+let icuOpen = false, icuBusy = false;
+
+const icuLoad = () => { const v = load(ICU_STORE, null); return v && v.key ? v : null; };
+const icuForget = () => { try { localStorage.removeItem(ICU_STORE); } catch {} };
+const isoDay = t => new Date(t).toISOString().slice(0, 10);
+
+async function icuFetch(path, key) {
+  let r;
+  try { r = await fetch(ICU_API + path, { headers: { Authorization: "Basic " + btoa("API_KEY:" + key), Accept: "application/json" } }); }
+  catch { throw new Error("intervals.icu ist gerade nicht erreichbar. Prüf deine Internetverbindung."); }
+  if (r.status === 401 || r.status === 403) throw new Error("intervals.icu hat den Schlüssel abgelehnt. Prüf, ob er vollständig kopiert ist, oder erzeuge einen neuen.");
+  if (r.status === 429) throw new Error("intervals.icu meldet zu viele Anfragen. Bitte in ein paar Minuten noch einmal versuchen.");
+  if (!r.ok) throw new Error(`intervals.icu antwortet mit Fehler ${r.status}.`);
+  return r.json();
+}
+
+/* Kasten im Upload-Bereich */
+function icuRender() {
+  const box = $("icuBox"); if (!box) return;
+  const c = icuLoad();
+  if (c) {
+    box.innerHTML = `
+      <p class="icu-head"><b>intervals.icu</b> <span class="live">verbunden</span></p>
+      <p class="hint" style="margin:0">Konto ${esc(c.id)} · Radfahrten ab ${df(Date.parse(c.since))}. Der Schlüssel ist nur in diesem Browser gespeichert.</p>
+      <div class="actions"><button type="button" class="btn small primary" id="icuSync"${icuBusy ? " disabled" : ""}>Neue Fahrten holen</button><button type="button" class="btn small" id="icuOff">Trennen</button></div>`;
+    $("icuSync").onclick = () => icuSync();
+    $("icuOff").onclick = () => { icuForget(); icuOpen = false; icuRender(); setMsg("Verbindung zu intervals.icu getrennt. Der Schlüssel wurde aus diesem Browser gelöscht."); };
+    return;
+  }
+  const yearAgo = isoDay(Date.now() - 365 * 864e5);
+  box.innerHTML = icuOpen ? `
+    <p class="icu-head"><b>Automatisch von Garmin über intervals.icu</b></p>
+    <form id="icuForm" class="stack" novalidate>
+      <p class="hint" style="margin:0">Verbinde Garmin mit deinem kostenlosen intervals.icu-Konto. Den Schlüssel findest du dort unter Einstellungen → Developer Settings → API Key. Er bleibt nur in diesem Browser gespeichert. Nicht auf fremden oder geteilten Computern verwenden.</p>
+      <label class="field"><span>API-Schlüssel von intervals.icu</span><input type="password" id="icuKey" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Radfahrten holen ab</span><input type="date" id="icuSince" value="${yearAgo}" max="${isoDay(Date.now())}"></label>
+      <div class="actions"><button type="submit" class="btn small primary">Verbinden und Fahrten holen</button><button type="button" class="btn small" id="icuCancel">Abbrechen</button></div>
+    </form>` : `<button type="button" class="linkbtn" id="icuStart">Fahrten automatisch von Garmin holen (über intervals.icu)</button>`;
+  if (!icuOpen) { $("icuStart").onclick = () => { icuOpen = true; icuRender(); $("icuKey").focus(); }; return; }
+  $("icuCancel").onclick = () => { icuOpen = false; icuRender(); };
+  $("icuForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const key = $("icuKey").value.trim(), since = $("icuSince").value || yearAgo;
+    if (key.length < 10) { setMsg("Bitte füge den API-Schlüssel von intervals.icu ein.", "err"); $("icuKey").focus(); return; }
+    setMsg("Verbindung wird geprüft …");
+    try {
+      const ath = await icuFetch("/athlete/0", key);
+      save(ICU_STORE, { key, id: ath.id || "", since });
+      icuOpen = false; icuRender();
+      await icuSync();
+    } catch (err) { setMsg(err.message, "err"); }
+  });
+}
+
+/* Radfahrten seit dem gewählten Datum holen; Vorhandene werden vor dem Laden der Strecke aussortiert. */
+async function icuSync() {
+  const c = icuLoad(); if (!c || icuBusy) return;
+  icuBusy = true; icuRender();
+  try {
+    setMsg("Fahrten werden bei intervals.icu gesucht …");
+    const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
+    const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
+    const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
+    let dup = 0;
+    const todo = [];
+    (Array.isArray(list) ? list : []).forEach(a => {
+      const type = ICU_TYPES[a.type];
+      if (!type) { if (a.type === "VirtualRide") skipped.nogps++; else skipped.other++; return; }
+      if (Array.isArray(a.stream_types) && !a.stream_types.includes("latlng")) { skipped.nogps++; return; }
+      const start = Date.parse(a.start_date);
+      // Turf Ride nimmt als Start den ersten Punkt mit GPS; der kommt oft etwas nach dem Start der Aufzeichnung
+      if (have.some(t => t - start > -1000 && t - start < 600000)) { dup++; return; }
+      todo.push({ a, type, start });
+    });
+    for (let i = 0; i < todo.length; i++) {
+      if (!icuLoad()) { setMsg("Abgebrochen: Verbindung zu intervals.icu getrennt."); icuBusy = false; icuRender(); return; }
+      const { a, type, start } = todo[i];
+      setMsg(`Strecken werden geladen … ${i + 1} von ${todo.length}`);
+      try {
+        const streams = await icuFetch(`/activity/${encodeURIComponent(a.id)}/streams.json?types=latlng,time,altitude`, c.key);
+        const st = {}; (Array.isArray(streams) ? streams : []).forEach(s => { st[s.type] = s; });
+        const lat = (st.latlng && st.latlng.data) || [], lon = (st.latlng && st.latlng.data2) || [], tm = (st.time && st.time.data) || [], alt = (st.altitude && st.altitude.data) || [];
+        const pts = [];
+        for (let j = 0; j < lat.length; j++) {
+          if (lat[j] == null || lon[j] == null || (lat[j] === 0 && lon[j] === 0)) continue;
+          pts.push({ lat: lat[j], lon: lon[j], ele: alt[j] == null ? null : alt[j], t: tm[j] == null ? null : start + tm[j] * 1000 });
+        }
+        if (pts.length < 2) { skipped.nogps++; continue; }
+        const gain = elevGain(pts.map(q => q.ele));
+        const out = [pts[0]];
+        for (let j = 1; j < pts.length; j++) { const p0 = out[out.length - 1], q = pts[j]; if (j === pts.length - 1 || hav(p0.lat, p0.lon, q.lat, q.lon) >= 15) out.push(q); }
+        rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu" });
+      } catch (err) { skipped.broken++; if (errors.length < 2) errors.push(err.message); if (/abgelehnt|zu viele/.test(err.message)) break; }
+    }
+    offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup });
+  } catch (err) { setMsg(err.message, "err"); }
+  icuBusy = false; icuRender();
+}

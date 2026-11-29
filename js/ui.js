@@ -183,11 +183,16 @@ async function handleFiles(files) {
   setMsg("Wird gelesen …");
   let res;
   try { res = await importFiles(files, t => setMsg(t)); } catch (e) { setMsg(e.message, "err"); return; }
-  const { rides, skipped, errors } = res;
-  const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
   // Beim Garmin-Export vorhandene Fahrten überspringen; einzelne Dateien dürfen eine gespeicherte Fahrt ersetzen
-  const fromZip = [...files].some(f => /\.zip$/i.test(f.name));
-  let dup = 0;
+  offerRides(res, { skipExisting: [...files].some(f => /\.zip$/i.test(f.name)) });
+}
+/* Gelesene Fahrten anbieten: Doppelte aussortieren, dann Einzel-Vorschau (bis 5) oder Sammel-Übersicht.
+   Auch für Fahrten von intervals.icu. */
+function offerRides({ rides, skipped, errors }, { skipExisting = false, dupBefore = 0 } = {}) {
+  pending = []; bulkMode = false;
+  const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
+  const fromZip = skipExisting;
+  let dup = dupBefore;
   rides.forEach((g, i) => {
     const gb = guessBike(g.type);
     const raw = { id: "u" + Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), name: g.name, rider: state.me, bike: gb.bike, source: "upload", imported: Date.now(), pts: g.pts, gain: g.gain };
@@ -268,7 +273,7 @@ function pendChips(pr, bike) {
 }
 function sourceName(creator) {
   const c = (creator || "").toLowerCase();
-  return /garmin/.test(c) ? "Garmin" : /strava/.test(c) ? "Strava" : /wahoo/.test(c) ? "Wahoo" : /komoot/.test(c) ? "komoot" : /hammerhead|karoo/.test(c) ? "Hammerhead" : "der Datei";
+  return /intervals/.test(c) ? "intervals.icu" : /garmin/.test(c) ? "Garmin" : /strava/.test(c) ? "Strava" : /wahoo/.test(c) ? "Wahoo" : /komoot/.test(c) ? "komoot" : /hammerhead|karoo/.test(c) ? "Hammerhead" : "der Datei";
 }
 const dur = sec => { const m = Math.round(sec / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
 function showPending() {
