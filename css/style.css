@@ -193,3 +193,14 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
 .acct .local { margin-top: 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 8px; display: grid; gap: 6px; font-size: .88rem }
 .acct .local .row { margin: 0 }
 .live { display: inline-block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ok); border: 1px solid currentColor; border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 2px }
+
+/* Sammel-Übersicht beim Import */
+.bulk-all { margin: 10px 0 4px; font-weight: 600 }
+.bulk-list { list-style: none; margin: 0 0 8px; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px }
+.bulk-list li { border-bottom: 1px solid var(--line); padding: 4px 8px }
+.bulk-list li:last-child { border-bottom: 0 }
+.bulk-list label { display: grid; grid-template-columns: 16px 78px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: .84rem; font-variant-numeric: tabular-nums }
+.bulk-list .bl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bulk-list .bl-km { text-align: right }
+.bulk-list .bl-bike { grid-column: 3 / 5; color: var(--muted); font-size: .76rem; margin-top: -4px }
+.btn:disabled { opacity: .55; cursor: default }

@@ -45,9 +45,9 @@
       <h2>Fahrt hochladen</h2>
       <div id="uploadArea">
       <label class="drop" id="drop" for="file">
-        <input type="file" id="file" accept=".gpx,application/gpx+xml" multiple>
-        <strong>GPX-Datei hierher ziehen</strong>
-        <small>oder tippen zum Auswählen · mehrere Dateien möglich</small>
+        <input type="file" id="file" accept=".gpx,.fit,.zip,application/gpx+xml,application/zip" multiple>
+        <strong>GPX- oder FIT-Dateien hierher ziehen</strong>
+        <small>oder tippen zum Auswählen · auch der komplette Garmin-Export (ZIP)</small>
       </label>
       </div>
       <div id="pending" hidden></div>
@@ -150,6 +150,7 @@
 <script src="js/rules.js"></script>
 <script src="js/map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="js/importer.js"></script>
 <script src="js/backend.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/account.js"></script>

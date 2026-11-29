@@ -174,20 +174,92 @@ function renderMe() {
 
 /* Hochladen in zwei Schritten: erst prüfen (Fahrer, Rad-Art), dann bestätigen. */
 let pending = [];
+/* Dateien (GPX, FIT oder Garmin-Export als ZIP) lesen, Doppelte aussortieren,
+   dann bei wenigen Fahrten die Einzel-Vorschau, bei vielen die Sammel-Übersicht zeigen. */
+let bulkMode = false;
 async function handleFiles(files) {
-  const errors = [];
-  pending = [];
-  for (const f of files) {
-    try {
-      const { name, pts, gain, type, creator } = parseGpx(await f.text(), f.name);
-      const g = guessBike(type);
-      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider: state.me, bike: g.bike, source: "upload", imported: Date.now(), pts, gain };
-      pending.push({ raw, type, creator, guess: g, preview: buildRide(raw) });
-    } catch (e) { errors.push(`${f.name}: ${e.message}`); }
-  }
+  pending = []; bulkMode = false;
   $("file").value = "";
-  setMsg(errors.join(" "), errors.length ? "err" : "");
-  if (pending.length) showPending();
+  setMsg("Wird gelesen …");
+  let res;
+  try { res = await importFiles(files, t => setMsg(t)); } catch (e) { setMsg(e.message, "err"); return; }
+  const { rides, skipped, errors } = res;
+  const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
+  // Beim Garmin-Export vorhandene Fahrten überspringen; einzelne Dateien dürfen eine gespeicherte Fahrt ersetzen
+  const fromZip = [...files].some(f => /\.zip$/i.test(f.name));
+  let dup = 0;
+  rides.forEach((g, i) => {
+    const gb = guessBike(g.type);
+    const raw = { id: "u" + Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), name: g.name, rider: state.me, bike: gb.bike, source: "upload", imported: Date.now(), pts: g.pts, gain: g.gain };
+    let preview;
+    try { preview = buildRide(raw); } catch { skipped.broken++; return; }
+    const same = t => Math.abs(t - preview.start) < 1000;
+    if (pending.some(pr => same(pr.preview.start))) { dup++; return; }
+    const replace = have.some(same);
+    if (replace && fromZip) { dup++; return; }
+    pending.push({ raw, type: g.type, creator: g.creator, guess: gb, preview, replace });
+  });
+  pending.sort((a, b) => a.preview.start - b.preview.start);
+  const parts = [];
+  if (skipped.nogps) parts.push(`${skipped.nogps} ohne GPS (z. B. auf der Rolle)`);
+  if (skipped.other) parts.push(`${skipped.other} andere Sportarten`);
+  if (dup) parts.push(`${dup} schon vorhanden`);
+  if (skipped.broken) parts.push(`${skipped.broken} nicht lesbar`);
+  const notes = parts.length ? `Übersprungen: ${parts.join(", ")}.` : "";
+  if (!pending.length) { setMsg(["Keine neuen Radfahrten gefunden.", notes, errors.join(" ")].filter(Boolean).join(" "), errors.length && !dup ? "err" : ""); return; }
+  if (pending.length <= 5) { setMsg([notes, errors.join(" ")].filter(Boolean).join(" ")); showPending(); }
+  else { setMsg(""); showBulk(notes); }
+}
+/* Sammel-Übersicht, z. B. nach dem Garmin-Export */
+function showBulk(notes) {
+  bulkMode = true;
+  const n = pending.length, counts = {};
+  pending.forEach(pr => { counts[pr.raw.bike] = (counts[pr.raw.bike] || 0) + 1; });
+  const unknown = pending.filter(pr => !pr.guess.known).length;
+  const first = pending[0].preview.start, last = pending[n - 1].preview.start;
+  $("pending").innerHTML = `
+    <p class="pend-intro"><b>${n} neue Radfahrten gefunden</b> (${df(first)} bis ${df(last)}). ${esc(notes)}</p>
+    <div class="chips">${Object.entries(counts).map(([k, c]) => `<span class="chip ex">${BIKES[k]}: ${c}</span>`).join("")}</div>
+    ${counts.ebike ? `<p class="note">E-Bike-Fahrten werden gespeichert, zählen aber nicht für Felder.</p>` : ""}
+    ${unknown ? `<p class="note warn">${unknown} ${unknown === 1 ? "Fahrt hat" : "Fahrten haben"} keine Art in der Datei und ${unknown === 1 ? "wird" : "werden"} als Rennrad gespeichert. Ändern geht danach über „Bearbeiten“.</p>` : ""}
+    <label class="check bulk-all"><input type="checkbox" id="bulkAll" checked> Alle auswählen</label>
+    <ul class="bulk-list" id="bulkList">${pending.map((pr, i) => `
+      <li><label class="check"><input type="checkbox" data-i="${i}" checked>
+        <span class="bl-date">${df(pr.preview.start)}</span><span class="bl-name">${esc(pr.raw.name)}</span>
+        <span class="bl-km">${nf(pr.preview.stats.km, 1)} km</span><span class="bl-bike">${BIKES[pr.raw.bike]}</span></label></li>`).join("")}</ul>
+    ${state.online ? `<p class="note">Hochgeladen wird nur die Strecke ohne Start und Ziel, unter deinem Namen <b>${esc(state.me)}</b>.</p>`
+      : `<p class="note warn">Du bist nicht angemeldet. In der Demo bleiben die Fahrten nur in diesem Browser, und viele Fahrten passen dort eventuell nicht in den Speicher. Besser erst anmelden.</p>`}
+    <div class="actions"><button type="button" class="btn primary" id="pOk"></button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
+  $("uploadArea").hidden = true; $("pending").hidden = false;
+  const boxes = () => [...$("bulkList").querySelectorAll("input[type=checkbox]")];
+  const update = () => { const c = boxes().filter(b => b.checked).length; $("pOk").textContent = c === 1 ? "1 Fahrt hochladen" : `${c} Fahrten hochladen`; $("pOk").disabled = !c; $("bulkAll").checked = c === n; };
+  $("bulkAll").onchange = e => { boxes().forEach(b => { b.checked = e.target.checked; }); update(); };
+  $("bulkList").addEventListener("change", update);
+  update();
+  $("pOk").onclick = () => confirmBulk(boxes().filter(b => b.checked).map(b => pending[+b.dataset.i]));
+  $("pCancel").onclick = () => { closePending(); setMsg("Abgebrochen. Nichts wurde gespeichert."); };
+  gPreview.clearLayers();
+  L.polyline(pending.map(pr => pr.raw.pts.map(q => [q.lat, q.lon])), { color: "#111820", weight: 2, dashArray: "5 6", opacity: .7, interactive: false }).addTo(gPreview);
+  fit(pending.map(pr => pr.preview));
+}
+async function confirmBulk(chosen) {
+  if (!chosen.length) return;
+  $("pOk").disabled = true; $("pCancel").disabled = true;
+  const rides = chosen.map(pr => buildRide(Object.assign({}, pr.raw, { rider: state.me })));
+  if (state.online) {
+    const { ok, errors } = await uploadRidesOnline(rides, t => setMsg(t));
+    closePending();
+    await reloadOnline(false);
+    fit(state.rides.filter(r => r.rider === state.me));
+    setMsg(`${ok} von ${rides.length} Fahrten gespeichert.` + (errors.length ? " Fehler: " + errors.join(" ") : ""), errors.length ? "err" : "good");
+    return;
+  }
+  rides.forEach(r => state.rides.push(r));
+  closePending();
+  const stored = persist();
+  state.sel = null; state.cell = null;
+  refresh(); fit(rides);
+  setMsg(`${rides.length} Fahrten übernommen.` + (stored ? "" : " Achtung: Der Browser-Speicher ist voll, nach dem Neuladen sind sie weg. Melde dich an, um sie dauerhaft zu speichern."), stored ? "good" : "err");
 }
 function pendChips(pr, bike) {
   const f = pr.preview.stats.flags.filter(x => !/E-Bike/.test(x.text));
@@ -219,6 +291,7 @@ function showPending() {
       <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
       <p class="note${g.known ? "" : " warn"}">${note}</p>
       <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
+      ${pr.replace ? `<p class="note warn">Diese Fahrt hast du schon hochgeladen. Sie wird durch diese Version ersetzt.</p>` : ""}
       ${state.online ? `<p class="note">Wird unter deinem Namen <b>${esc(state.me)}</b> hochgeladen, ohne Start und Ziel.</p>` : `<div class="field"><span id="pRiderL${i}">Fahrer*in</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>`}
     </div>`;
   }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
@@ -236,7 +309,7 @@ function showPending() {
   $("pBike0").focus();
 }
 function closePending() {
-  pending = []; gPreview.clearLayers();
+  pending = []; bulkMode = false; gPreview.clearLayers();
   $("pending").hidden = true; $("pending").innerHTML = ""; $("uploadArea").hidden = false;
 }
 function confirmPending() {
@@ -248,6 +321,7 @@ function confirmPending() {
   setMsg("");
   const added = pending.map((pr, i) => {
     const rider = pickedRider("pRider" + i);
+    if (pr.replace) state.rides = state.rides.filter(r => !(r.source === "upload" && r.rider === rider && Math.abs(r.start - pr.preview.start) < 1000));
     const bike = $("pBike" + i).value || "road";
     const ride = buildRide(Object.assign({}, pr.raw, { rider, bike }));
     state.rides.push(ride); return ride;
@@ -290,7 +364,7 @@ const drop = $("drop");
 ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) handleFiles(f); });
 document.addEventListener("dragover", e => e.preventDefault());
-document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.gpx$/i.test(x.name)); if (f.length) handleFiles(f); } });
+document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.(gpx|fit|zip)$/i.test(x.name)); if (f.length) handleFiles(f); } });
 
 document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
   state.edge = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();

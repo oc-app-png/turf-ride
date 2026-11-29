@@ -51,6 +51,7 @@ const backend = window.TR_MOCK_BACKEND || (() => {
       return { profiles, rides };
     },
     async upsertRide(row) { must(await sb.from("rides").upsert(row, { onConflict: "user_id,started_at" })); },
+    async upsertRides(rows) { must(await sb.from("rides").upsert(rows, { onConflict: "user_id,started_at" })); },
     async updateRide(id, fields) { must(await sb.from("rides").update(Object.assign({ updated_at: new Date().toISOString() }, fields)).eq("id", id)); },
     async deleteRide(id) { must(await sb.from("rides").delete().eq("id", id)); },
     async deleteAccount() { must(await sb.rpc("delete_my_account")); await sb.auth.signOut(); }

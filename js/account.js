@@ -191,11 +191,22 @@ function acctRender() {
 async function acctSignOut() { setAcctMsg(""); await backend.signOut(); acctOnUser(null); }
 
 /* ---------- Hochladen in die Datenbank ---------- */
-async function uploadRidesOnline(rides) {
-  let ok = 0; const errors = [], failed = new Set();
-  for (const r of rides) {
-    r.rider = state.me; r.privKey = null; applyPrivacy(r);
-    try { await backend.upsertRide(rowFromRide(r)); ok++; } catch (e) { errors.push(`„${r.name}“: ${e.message}`); failed.add(r.id); }
+async function uploadRidesOnline(rides, progress) {
+  let ok = 0; const errors = [], failed = new Set(), CHUNK = 25;
+  for (let i = 0; i < rides.length; i += CHUNK) {
+    const part = rides.slice(i, i + CHUNK);
+    part.forEach(r => { r.rider = state.me; r.privKey = null; applyPrivacy(r); });
+    if (progress && rides.length > 1) progress(`Wird hochgeladen … ${Math.min(i + CHUNK, rides.length)} von ${rides.length}`);
+    try {
+      if (part.length > 1 && backend.upsertRides) await backend.upsertRides(part.map(rowFromRide));
+      else for (const r of part) await backend.upsertRide(rowFromRide(r));
+      ok += part.length;
+    } catch (e) {
+      // Block fehlgeschlagen: einzeln versuchen, damit eine fehlerhafte Fahrt nicht alle blockiert
+      for (const r of part) {
+        try { await backend.upsertRide(rowFromRide(r)); ok++; } catch (e2) { if (errors.length < 3) errors.push(`„${r.name}“: ${e2.message}`); failed.add(r.id); }
+      }
+    }
   }
   return { ok, errors, failed };
 }
