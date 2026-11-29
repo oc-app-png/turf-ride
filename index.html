@@ -551,13 +551,19 @@ function drawGrid() {
   }
   L.polygon(polys, { renderer: rend.grid, color: "#2c3742", weight: .8, opacity: .28, fill: false, interactive: false }).addTo(gGrid);
 }
+/* Ist eine Fahrt ausgewählt, bleiben ihre Strecke und ihre Felder unverändert; alles andere wird stark abgeschwächt. */
+const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
 function drawCells() {
   gCells.clearLayers();
-  const byRider = new Map();
-  state.owners.forEach(o => { if (!byRider.has(o.rider)) byRider.set(o.rider, []); byRider.get(o.rider).push(hexLatLngs(o.q, o.r, .97)); });
-  byRider.forEach((polys, rider) => {
-    const c = colorOf(rider);
-    L.polygon(polys, { renderer: rend.cells, color: c, weight: 2.2, opacity: 1, fillColor: c, fillOpacity: .35, interactive: false }).addTo(gCells);
+  const sel = state.sel, groups = new Map();
+  state.owners.forEach((o, k) => {
+    const dim = !!sel && !(sel.cells && sel.cells.has(k)), key = o.rider + (dim ? "|d" : "");
+    if (!groups.has(key)) groups.set(key, { rider: o.rider, dim, polys: [] });
+    groups.get(key).polys.push(hexLatLngs(o.q, o.r, .97));
+  });
+  groups.forEach(g => {
+    const c = colorOf(g.rider);
+    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1.2 : 2.2, opacity: g.dim ? DIM.cellLine : 1, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : .35, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
@@ -565,13 +571,13 @@ function drawRoutes() {
   const act = active(), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
   ordered.forEach(r => {
     if (!r.segs.length) return;
-    const isSel = r === state.sel, dim = state.sel && !isSel ? .4 : 1;
+    const dim = !!state.sel && r !== state.sel;
     if (!r.stats.valid) {
-      L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: isSel ? 3.5 : 2.5, opacity: .9 * dim, dashArray: "6 6", interactive: false }).addTo(gRoutes);
+      L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: 2.5, opacity: dim ? DIM.line : .9, dashArray: "6 6", interactive: false }).addTo(gRoutes);
       return;
     }
-    L.polyline(r.segs, { renderer: rend.routes, color: "#ffffff", weight: isSel ? 7.5 : 5.5, opacity: .9 * dim, interactive: false }).addTo(gRoutes);
-    L.polyline(r.segs, { renderer: rend.routes, color: colorOf(r.rider), weight: isSel ? 4 : 2.8, opacity: dim, interactive: false }).addTo(gRoutes);
+    L.polyline(r.segs, { renderer: rend.routes, color: "#ffffff", weight: 5.5, opacity: dim ? DIM.halo : .9, interactive: false }).addTo(gRoutes);
+    L.polyline(r.segs, { renderer: rend.routes, color: colorOf(r.rider), weight: 2.8, opacity: dim ? DIM.line : 1, interactive: false }).addTo(gRoutes);
   });
 }
 function drawPick() {
@@ -804,7 +810,7 @@ $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
   const li = btn.closest(".ride"), ride = state.rides.find(r => r.id === li.dataset.id); if (!ride) return;
   if (btn.dataset.act === "sel") {
-    state.sel = state.sel === ride ? null : ride; render(); drawRoutes();
+    state.sel = state.sel === ride ? null : ride; render(); drawCells(); drawRoutes();
     if (state.sel) fit([ride]);
   } else if (btn.dataset.act === "edit") {
     state.editId = ride.id; render();
@@ -832,7 +838,7 @@ $("rides").addEventListener("click", e => {
     persist(); state.cell = null; refresh(); setMsg(`„${ride.name}“ gelöscht.`);
   }
 });
-$("zFit").onclick = () => { state.sel = null; render(); drawRoutes(); fit(); };
+$("zFit").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); fit(); };
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
 
 /* ---------- Start ---------- */
