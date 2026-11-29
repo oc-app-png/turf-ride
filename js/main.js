@@ -18,7 +18,7 @@ if (["disc", "patch"].includes(prefs.boardMode)) { state.boardMode = prefs.board
 if (["off", "free", "all"].includes(prefs.enclose)) { state.enclose = prefs.enclose; $({ off: "encOff", free: "encFree", all: "encAll" }[prefs.enclose]).checked = true; }
 if (prefs.view === "mine") { state.view = "mine"; $("vMine").checked = true; }
 if (CATS[prefs.cat]) { state.cat = prefs.cat; $({ road: "cRoad", gravel: "cGravel", mtb: "cMtb" }[prefs.cat]).checked = true; }
-document.querySelectorAll('input[name="cat"]').forEach(i => i.addEventListener("change", () => { setCat(i.value); fit(); }));
+document.querySelectorAll('input[name="cat"]').forEach(i => i.addEventListener("change", () => { setCat(i.value); }));
 document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("change", () => { state.enclose = i.value; state.cell = null; state.sel = null; savePrefs(); refresh(); }));
 document.querySelectorAll('input[name="view"]').forEach(i => i.addEventListener("change", () => { state.view = i.value; state.sel = null; savePrefs(); render(); drawAll(); }));
 document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
