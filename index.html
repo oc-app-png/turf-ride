@@ -139,9 +139,9 @@ aside { display: grid; gap: 14px; min-width: 0 }
 .field > span { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
 .pend input[type="text"], .editor input[type="text"], .rpick input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); min-width: 0; width: 100% }
 .pstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
-.pstats div { background: var(--bg); border-radius: 7px; padding: 6px 8px; min-width: 0 }
-.pstats b { display: block; font-family: var(--f-display); font-weight: 700; font-size: 1.45rem; line-height: 1.1; font-variant-numeric: tabular-nums }
-.pstats small { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+.pstats div { border-left: 2px solid var(--line); padding: 1px 0 1px 8px; min-width: 0 }
+.pstats b { display: block; font-weight: 600; font-size: 1.05rem; line-height: 1.2; font-variant-numeric: tabular-nums }
+.pstats small { font-size: .72rem; color: var(--muted) }
 @media (max-width: 360px) { .pstats { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 .pend select, .editor select, .rpick select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); font-weight: 600; font-size: 1rem; cursor: pointer }
 .pend select.need { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) }
@@ -225,8 +225,8 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     </section>
 
     <section class="panel testmode">
-      <h2>Testmodus: Mitspieler</h2>
-      <p class="hint tm-intro">Solange es keine Konten gibt, spielst du hier mehrere Fahrer auf einem Gerät nach. Wer ausgewählt ist, gilt als „du“: Oben stehen seine Felder, und neue Fahrten sind für ihn vorausgewählt.</p>
+      <h2>Testmodus: Mitspieler*innen</h2>
+      <p class="hint tm-intro">Solange es keine Konten gibt, spielst du hier mehrere Fahrer*innen auf einem Gerät nach. Wer ausgewählt ist, gilt als „du“: Oben stehen die eigenen Felder, und neue Fahrten sind dafür vorausgewählt.</p>
       <div class="field"><span id="meLbl">Du spielst gerade als</span><div id="mePick"></div></div>
     </section>
 
@@ -621,7 +621,7 @@ function render() {
       <div class="editor">
         <label class="field"><span>Name der Fahrt</span><input type="text" id="eName" value="${esc(r.name)}" autocomplete="off"></label>
         <label class="field"><span>Art der Fahrt</span><select id="eBike">${Object.entries(BIKES).map(([k, v]) => `<option value="${k}"${k === (r.bike || "road") ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <div class="field"><span id="eRiderL">Fahrer</span>${riderPicker("eRider", r.rider)}</div>
+        <div class="field"><span id="eRiderL">Fahrer*in</span>${riderPicker("eRider", r.rider)}</div>
         <div class="actions"><button type="button" class="btn primary" data-act="save">Speichern</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>
       </div>
     </li>`;
@@ -661,11 +661,11 @@ function persist() {
   return save(STORE, ups);
 }
 function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
-/* Fahrer-Auswahl: Dropdown mit vorhandenen Fahrern und „Neuer Fahrer …“ */
+/* Fahrer-Auswahl: Dropdown mit vorhandenen Fahrer*innen und „Neue*r Fahrer*in …“ */
 function riderPicker(id, current, withApply) {
   const list = riders(); if (!list.includes(current)) list.push(current);
-  return `<div class="rpick"><select id="${id}" class="rsel">${list.map(n => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__new">Neuer Fahrer …</option></select>
-    <div class="new-row" id="${id}Row" hidden><input type="text" id="${id}New" placeholder="Name des neuen Fahrers" autocomplete="off" aria-label="Name des neuen Fahrers">${withApply ? `<button type="button" class="btn primary" id="${id}Apply">Übernehmen</button>` : ""}</div></div>`;
+  return `<div class="rpick"><select id="${id}" class="rsel">${list.map(n => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__new">Neue*r Fahrer*in …</option></select>
+    <div class="new-row" id="${id}Row" hidden><input type="text" id="${id}New" placeholder="Name" autocomplete="off" aria-label="Name der neuen Person">${withApply ? `<button type="button" class="btn primary" id="${id}Apply">Übernehmen</button>` : ""}</div></div>`;
 }
 function pickedRider(id) {
   const sel = $(id); if (!sel) return null;
@@ -733,7 +733,7 @@ function showPending() {
       <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
       <p class="note${g.known ? "" : " warn"}">${note}</p>
       <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
-      <div class="field"><span id="pRiderL${i}">Fahrer</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>
+      <div class="field"><span id="pRiderL${i}">Fahrer*in</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>
     </div>`;
   }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
   $("uploadArea").hidden = true; $("pending").hidden = false;
@@ -757,7 +757,7 @@ function confirmPending() {
   const missing = [...$("pending").querySelectorAll(".p-bike")].find(sel => !sel.value);
   if (missing) { missing.classList.add("need"); missing.focus(); setMsg("Bitte wähle die Art der Fahrt aus.", "err"); return; }
   const noName = pending.findIndex((_, i) => !pickedRider("pRider" + i));
-  if (noName >= 0) { $("pRider" + noName + "New").focus(); setMsg("Bitte gib den Namen des neuen Fahrers ein.", "err"); return; }
+  if (noName >= 0) { $("pRider" + noName + "New").focus(); setMsg("Bitte gib einen Namen für die neue Person ein.", "err"); return; }
   setMsg("");
   const added = pending.map((pr, i) => {
     const rider = pickedRider("pRider" + i);

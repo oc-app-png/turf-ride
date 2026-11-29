@@ -1,6 +1,6 @@
 # Turf Ride
 
-Ein Spiel für Rennradfahrer: Lade deine Fahrten als GPX-Datei hoch und erobere damit Felder auf der Karte.
+Ein Spiel für Rennradfahrer*innen: Lade deine Fahrten als GPX-Datei hoch und erobere damit Felder auf der Karte.
 
 > Prototyp. Alles läuft im Browser, es gibt noch kein Backend und keine Konten.
 

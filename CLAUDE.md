@@ -1,6 +1,6 @@
 # Turf Ride
 
-Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechsecke) auf der Karte erobern. Idee ähnlich der Lauf-App INTVL, aber fürs Rennrad.
+Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (Sechsecke) auf der Karte erobern. Idee ähnlich der Lauf-App INTVL, aber fürs Rennrad.
 
 ## Stand
 
@@ -9,6 +9,7 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 - Kein Backend, keine Konten: Fahrten und Einstellungen liegen nur im `localStorage` des jeweiligen Browsers.
 - Entscheidung des Besitzers: **vorerst Web-Version bleiben** und dort alle Features einbauen. Native App (iOS/Android) erst später.
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
+- **Gendern mit Sternchen** in Oberfläche und Texten: Fahrer*in, Mitspieler*innen, „Neue*r Fahrer*in …“. Wo möglich neutral formulieren („Person“, „die eigenen Felder“).
 
 ## Technik
 
@@ -21,10 +22,10 @@ Ein Spiel für Rennradfahrer: Fahrten als GPX hochladen und damit Felder (Sechse
 
 - Jedes Feld, durch das eine Strecke führt, zählt. Wer zuletzt (nach Datum) durch ein Feld fährt, dem gehört es.
 - Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
-- Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
-- Testmodus: Mitspieler (eigener Kasten unter der Rangliste): Solange es keine Konten gibt, wählt man dort per Dropdown, als wer man gerade spielt, oder legt mit „Neuer Fahrer …“ einen an. Dieser Fahrer gilt als „du“ (oben „Deine Felder“, in der Rangliste „(du)“). Fahrer-Auswahl beim Hochladen und Bearbeiten nutzt dasselbe Dropdown. Fällt mit Konten weg.
-- Hochgeladene Fahrten lassen sich nachträglich bearbeiten (Name, Art der Fahrt, Fahrer). Dabei wird die Fahrt mit `buildRide` neu aufgebaut, die gespeicherten Höhenmeter bleiben erhalten.
-- Hochladen in zwei Schritten: Vorschau mit Streckeninfos als Kacheln (km, hm, Ø km/h, Fahrzeit), Art der Fahrt als Dropdown (Rennrad, Gravel, Mountainbike, E-Bike) und Fahrer. Erst „Fahrt hochladen“ speichert. Die Art wird aus `<trk><type>` der GPX erkannt und steht als oberste Option mit Quelle, z. B. „Rennrad (aus Garmin)“. Ohne erkannte Art muss man aktiv wählen.
+- Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer*in immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
+- Testmodus: Mitspieler*innen (eigener Kasten unter der Rangliste): Solange es keine Konten gibt, wählt man dort per Dropdown, als wer man gerade spielt, oder legt mit „Neue*r Fahrer*in …“ eine Person an. Diese Person gilt als „du“ (oben „Deine Felder“, in der Rangliste „(du)“). Auswahl der Fahrer*in beim Hochladen und Bearbeiten nutzt dasselbe Dropdown. Fällt mit Konten weg.
+- Hochgeladene Fahrten lassen sich nachträglich bearbeiten (Name, Art der Fahrt, Fahrer*in). Dabei wird die Fahrt mit `buildRide` neu aufgebaut, die gespeicherten Höhenmeter bleiben erhalten.
+- Hochladen in zwei Schritten: Vorschau mit Streckeninfos (dezente Zeile) (km, hm, Ø km/h, Fahrzeit), Art der Fahrt als Dropdown (Rennrad, Gravel, Mountainbike, E-Bike) und Fahrer*in. Erst „Fahrt hochladen“ speichert. Die Art wird aus `<trk><type>` der GPX erkannt und steht als oberste Option mit Quelle, z. B. „Rennrad (aus Garmin)“. Ohne erkannte Art muss man aktiv wählen.
 
 ## Berechnungen (abgeglichen mit Garmin Connect)
 
