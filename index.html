@@ -667,7 +667,7 @@ function renderCell() {
   if (!state.cell) { box.hidden = true; return; }
   const [q, r] = state.cell, o = state.owners.get(q + "," + r);
   box.innerHTML = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>` + (o
-    ? `<p>Gehört <span class="who" style="color:${colorVar(o.rider)}">${esc(o.rider)}</span></p>
+    ? `<p>${o.rider === state.me ? `<span class="who" style="color:${colorVar(o.rider)}">Gehört dir</span>` : `Gehört <span class="who" style="color:${colorVar(o.rider)}">${esc(o.rider)}</span>`}</p>
        <p>Erobert am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
        <p>${o.visits} ${o.visits === 1 ? "Durchfahrt" : "Durchfahrten"} · zuletzt ${df(o.ride.start)}</p>`
     : `<p>Hier ist noch niemand gefahren. Das Feld ist frei.</p>`);
