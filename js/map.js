@@ -64,6 +64,12 @@ function drawGrid() {
 const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
 /* Aussehen der Felder: befahrene (normal) und umschlossene. Umschlossene bewusst sehr zurückhaltend, weil sie große Flächen bilden. */
 const CELL = { fill: .2, line: .75, weight: 1.4, encFill: .09, encLine: .3, encWeight: .8 };
+/* Weit herausgezoomt kräftiger (Übersicht, auch über dunklem Gebirge), ab Zoom 13 die Werte von CELL. */
+const CELL_FAR = { fill: .42, line: .9, weight: 1, encFill: .24, encLine: .45, encWeight: .6 };
+function cellStyle() {
+  const t = Math.max(0, Math.min(1, (map.getZoom() - 9) / 4)), mix = k => CELL_FAR[k] + (CELL[k] - CELL_FAR[k]) * t;
+  return Object.fromEntries(Object.keys(CELL).map(k => [k, mix(k)]));
+}
 function drawCells() {
   gCells.clearLayers();
   const sel = state.sel, groups = new Map();
@@ -74,10 +80,11 @@ function drawCells() {
   };
   if (state.view === "mine") (state.disc.get(state.me) || new Set()).forEach(k => { const [q, r] = qrOf(k); add(k, q, r, state.me, false); });
   else state.owners.forEach((o, k) => add(k, o.q, o.r, o.rider, o.enclosed));
+  const cs = cellStyle();
   groups.forEach(g => {
     const c = colorOf(g.rider);
-    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1 : g.enclosed ? CELL.encWeight : CELL.weight, opacity: g.dim ? DIM.cellLine : g.enclosed ? CELL.encLine : CELL.line,
-      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? CELL.encFill : CELL.fill, interactive: false }).addTo(gCells);
+    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1 : g.enclosed ? cs.encWeight : cs.weight, opacity: g.dim ? DIM.cellLine : g.enclosed ? cs.encLine : cs.line,
+      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? cs.encFill : cs.fill, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
@@ -100,7 +107,42 @@ function drawPick() {
 }
 function drawAll() { drawGrid(); drawCells(); drawRoutes(); drawPick(); }
 map.on("moveend", drawGrid);
+let lastZoom = null;
+map.on("zoomend", () => { const z = map.getZoom(); if (z !== lastZoom) { lastZoom = z; drawCells(); } });
+/* Welche sichtbare Strecke liegt am Klickpunkt (höchstens 10 Pixel entfernt)? */
+function routeAt(latlng, pt) {
+  const tol = 10, pad = map.containerPointToLatLng([pt.x + tol, pt.y + tol]), pad0 = map.containerPointToLatLng([pt.x - tol, pt.y - tol]);
+  const dLat = Math.abs(pad.lat - pad0.lat) / 2, dLng = Math.abs(pad.lng - pad0.lng) / 2;
+  let best = null, bestD = tol;
+  active().filter(r => state.view !== "mine" || r.rider === state.me).forEach(r => {
+    if (!r.bounds || !r.segs || !r.segs.length) return;
+    const b = r.bounds;
+    if (latlng.lat < b.getSouth() - dLat || latlng.lat > b.getNorth() + dLat || latlng.lng < b.getWest() - dLng || latlng.lng > b.getEast() + dLng) return;
+    r.segs.forEach(seg => {
+      let prev = null;
+      seg.forEach(ll => {
+        const q = map.latLngToContainerPoint(ll);
+        if (prev) {
+          const vx = q.x - prev.x, vy = q.y - prev.y, l2 = vx * vx + vy * vy;
+          const t = l2 ? Math.max(0, Math.min(1, ((pt.x - prev.x) * vx + (pt.y - prev.y) * vy) / l2)) : 0;
+          const d = Math.hypot(pt.x - (prev.x + t * vx), pt.y - (prev.y + t * vy));
+          if (d < bestD) { bestD = d; best = r; }
+        }
+        prev = q;
+      });
+    });
+  });
+  return best;
+}
 map.on("click", e => {
+  const hit = routeAt(e.latlng, e.containerPoint);
+  if (hit) {
+    // Klick auf eine Strecke: Fahrt hervorheben und alles dazu zeigen
+    state.cell = null; state.rideInfo = hit.id; state.sel = hit;
+    render(); drawCells(); drawRoutes(); drawPick();
+    return;
+  }
+  state.rideInfo = null;
   const [x, y] = proj(e.latlng.lat, e.latlng.lng), c = axial(x, y);
   state.cell = state.cell && state.cell[0] === c[0] && state.cell[1] === c[1] ? null : c;
   renderCell(); drawPick();

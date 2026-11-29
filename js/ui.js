@@ -72,6 +72,7 @@ function rankLi(x) {
 }
 function renderCell() {
   const box = $("cellInfo");
+  if (state.rideInfo && !state.cell) { renderRideInfo(box); return; }
   if (!state.cell) { box.hidden = true; return; }
   const [q, r] = state.cell, k = kOf(q, r), o = state.owners.get(k);
   let html = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>`;
@@ -457,4 +458,31 @@ function followCat(rides) {
   state.cat = cats[0]; state.sel = null; state.cell = null;
   const el = $({ road: "cRoad", gravel: "cGravel", mtb: "cMtb" }[state.cat]); if (el) el.checked = true;
   savePrefs(); return true;
+}
+/* Kasten zu einer Fahrt, die man auf der Karte angeklickt hat */
+function renderRideInfo(box) {
+  const r = state.rides.find(x => x.id === state.rideInfo);
+  if (!r || !state.sel || state.sel.id !== r.id || !pool().includes(r)) { state.rideInfo = null; box.hidden = true; return; }
+  const st = r.stats, cat = catOf(r), own = r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id);
+  const chips = st.flags.map(f => `<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`).join("");
+  box.innerHTML = `<h3><span>${esc(r.name)}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>
+    <p class="meta"><span class="who" style="color:${colorVar(r.rider)}">${esc(r.rider)}${r.rider === state.me ? " (du)" : ""}</span> · ${df(r.start)} · ${BIKES[r.bike || "road"]}${r.source === "sample" ? " · Beispiel" : ""}</p>
+    <div class="pstats">
+      <div><b>${nf(st.km, 1)}</b><small>km</small></div>
+      <div><b>${nf(st.gain)}</b><small>hm</small></div>
+      <div><b>${st.hasTime ? nf(st.avg, 1) : "–"}</b><small>Ø km/h</small></div>
+      <div><b>${st.hasTime && st.moving ? dur(st.moving) : "–"}</b><small>Fahrzeit</small></div>
+    </div>
+    ${st.valid && CATS[cat] ? `<div class="rank-title">Im ${CATS[cat]}-Revier</div>
+      <p>${nf(r.cells ? r.cells.size : 0)} Felder befahren · ${nf(r.discovered || 0)} neu entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</p>` : ""}
+    ${chips ? `<div class="chips" style="margin-top:6px">${chips}</div>` : ""}
+    <div class="actions" style="margin-top:8px"><button type="button" class="btn small primary" id="riFit">Ganze Strecke zeigen</button>${own ? `<button type="button" class="btn small" id="riEdit">Bearbeiten</button>` : ""}</div>`;
+  box.hidden = false;
+  $("cellX").onclick = () => { state.rideInfo = null; state.sel = null; render(); drawCells(); drawRoutes(); };
+  $("riFit").onclick = () => fit([r]);
+  if ($("riEdit")) $("riEdit").onclick = () => {
+    state.editId = r.id; render();
+    const li = document.querySelector(`.ride[data-id="${CSS.escape(r.id)}"]`);
+    if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); const el = $("eBike"); if (el) el.focus({ preventScroll: true }); }
+  };
 }
