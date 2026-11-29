@@ -82,7 +82,7 @@ function buildRide(raw) {
   if (hasTime && avg > LIMITS.avg) flags.push({ bad: true, text: `Ø ${nf(avg, 1)} km/h: zu schnell fürs Rennrad` });
   else if (hasTime && sustained > LIMITS.sustained) flags.push({ bad: true, text: `${nf(sustained)} km/h über eine Minute` });
   if (jump) flags.push({ bad: true, text: "GPS-Sprung in der Aufzeichnung" });
-  if (raw.bike === "ebike") flags.push({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  if (NOCOUNT[raw.bike]) flags.push({ bad: true, text: NOCOUNT[raw.bike] });
   if (!hasTime) flags.push({ bad: false, text: "Keine Zeitstempel: Tempo nicht prüfbar" });
   return Object.assign({}, raw, {
     xy, bounds: L.latLngBounds([s, w], [nn, e]),
@@ -147,7 +147,7 @@ function buildCloudRide(row, rider) {
     s = Math.min(s, q.lat); nn = Math.max(nn, q.lat); w = Math.min(w, q.lon); e = Math.max(e, q.lon); });
   const runs = track.map(sg => { const out = []; sg.forEach(a => out.push(...proj(a[0], a[1]))); return out; });
   const flags = (Array.isArray(row.flags) ? row.flags : []).slice();
-  if (row.bike === "ebike") flags.unshift({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  if (NOCOUNT[row.bike]) flags.unshift({ bad: true, text: NOCOUNT[row.bike] });
   return {
     id: row.id, userId: row.user_id, name: row.name, rider, bike: row.bike, source: "cloud", pts, xy,
     bounds: pts.length ? L.latLngBounds([s, w], [nn, e]) : null,
@@ -164,7 +164,7 @@ function rowFromRide(r) {
     started_at: new Date(r.start).toISOString(),
     km: Math.round(r.stats.km * 1000) / 1000, gain_m: Math.round(r.stats.gain), moving_s: Math.round(r.stats.moving || 0),
     avg_kmh: Math.round((r.stats.avg || 0) * 10) / 10, has_time: !!r.stats.hasTime,
-    flags: r.stats.flags.filter(f => !/E-Bike/.test(f.text)),
+    flags: r.stats.flags.filter(f => !isNoCountFlag(f)),
     track: (r.segT || []).map(sg => sg.map(([la, lo, t]) => [r6(la), r6(lo), t == null ? null : t]))
   };
 }

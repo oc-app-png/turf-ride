@@ -13,13 +13,20 @@ function elevGain(eles) {
   for (let i = 1; i < sm.length; i++) { const d = sm[i] - b; if (d > .5) { g += d; b = sm[i]; } else if (d < -.5) b = sm[i]; }
   return g;
 }
-const BIKES = { road: "Rennrad", gravel: "Gravel", mtb: "Mountainbike", ebike: "E-Bike" };
-function guessBike(t) {
-  t = (t || "").toLowerCase();
+const BIKES = { road: "Rennrad", gravel: "Gravel", mtb: "Mountainbike", ebike: "E-Bike", city: "Alltag" };
+/* Arten, die gespeichert werden, aber nicht für Felder zählen */
+const NOCOUNT = { ebike: "E-Bike zählt nicht für Felder", city: "Alltagsfahrt zählt nicht für Felder" };
+const isNoCountFlag = f => Object.values(NOCOUNT).includes(f.text);
+/* Art der Fahrt aus Typ (GPX/FIT/intervals.icu), Name und Quelle.
+   Garmin unterscheidet „Rennradfahren“ (road) und allgemeines „Radfahren“ (cycling); Letzteres gilt als Alltag. */
+function guessBike(t, name, creator) {
+  t = (t || "").toLowerCase(); const n = (name || "").toLowerCase();
   if (/e[_ -]?bike|ebike|e_bik|electric/.test(t)) return { bike: "ebike", known: true };
   if (/mountain|mtb/.test(t)) return { bike: "mtb", known: true };
   if (/gravel|cyclocross|cx/.test(t)) return { bike: "gravel", known: true };
-  if (/road|cycl|bik|ride|^1$/.test(t)) return { bike: "road", known: true };
+  if (/road|rennrad/.test(t) || /rennrad|road/.test(n)) return { bike: "road", known: true };
+  if (/gravel/.test(n)) return { bike: "gravel", known: true };
+  if (/cycl|bik|ride|radfahr|^1$/.test(t)) return /strava/i.test(creator || "") ? { bike: "road", known: true } : { bike: "city", known: true };
   return { bike: "road", known: false, other: !!t };
 }
 

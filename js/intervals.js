@@ -8,12 +8,18 @@
 const ICU_STORE = "tr-icu-v1";
 const ICU_API = "https://intervals.icu/api/v1";
 // Radfahrten mit GPS; VirtualRide (Rolle, Zwift) hat keine Strecke
-const ICU_TYPES = { Ride: "road_biking", GravelRide: "gravel_cycling", MountainBikeRide: "mountain_biking", EBikeRide: "e_bike", EMountainBikeRide: "e_bike" };
+// „Ride“ trennt nicht zwischen Rennrad und Alltag; das entscheidet guessBike über den Namen („…Rennradfahren“)
+const ICU_TYPES = { Ride: "cycling", GravelRide: "gravel_cycling", MountainBikeRide: "mountain_biking", EBikeRide: "e_bike", EMountainBikeRide: "e_bike" };
 let icuOpen = false, icuBusy = false;
 
 const icuLoad = () => { const v = load(ICU_STORE, null); return v && v.key ? v : null; };
 const icuForget = () => { try { localStorage.removeItem(ICU_STORE); } catch {} };
 const isoDay = t => new Date(t).toISOString().slice(0, 10);
+/* Bewusst ausgelassene Fahrten (in der Übersicht nicht angehakt) merken, damit sie nicht jedes Mal wieder kommen */
+function icuIgnore(ids) {
+  const c = icuLoad(); if (!c || !ids.length) return;
+  c.ignored = [...new Set((c.ignored || []).concat(ids))]; save(ICU_STORE, c);
+}
 
 async function icuFetch(path, key) {
   let r;
@@ -33,8 +39,10 @@ function icuRender() {
     box.innerHTML = `
       <p class="icu-head"><b>intervals.icu</b> <span class="live">verbunden</span></p>
       <p class="hint" style="margin:0">Konto ${esc(c.id)} · Radfahrten ab ${df(Date.parse(c.since))}. Der Schlüssel ist nur in diesem Browser gespeichert.</p>
-      <div class="actions"><button type="button" class="btn small primary" id="icuSync"${icuBusy ? " disabled" : ""}>Neue Fahrten holen</button><button type="button" class="btn small" id="icuOff">Trennen</button></div>`;
+      <div class="actions"><button type="button" class="btn small primary" id="icuSync"${icuBusy ? " disabled" : ""}>Neue Fahrten holen</button><button type="button" class="btn small" id="icuOff">Trennen</button></div>
+      ${(c.ignored || []).length ? `<button type="button" class="linkbtn" id="icuUnignore">${c.ignored.length} ausgelassene Fahrten wieder anbieten</button>` : ""}`;
     $("icuSync").onclick = () => icuSync();
+    if ($("icuUnignore")) $("icuUnignore").onclick = () => { const cc = icuLoad(); cc.ignored = []; save(ICU_STORE, cc); icuSync(); };
     $("icuOff").onclick = () => { icuForget(); icuOpen = false; icuRender(); setMsg("Verbindung zu intervals.icu getrennt. Der Schlüssel wurde aus diesem Browser gelöscht."); };
     return;
   }
@@ -72,12 +80,13 @@ async function icuSync() {
     const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
     const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
     const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
-    let dup = 0;
-    const todo = [];
+    let dup = 0, ign = 0;
+    const todo = [], ignored = new Set(c.ignored || []);
     (Array.isArray(list) ? list : []).forEach(a => {
       const type = ICU_TYPES[a.type];
       if (!type) { if (a.type === "VirtualRide") skipped.nogps++; else skipped.other++; return; }
       if (Array.isArray(a.stream_types) && !a.stream_types.includes("latlng")) { skipped.nogps++; return; }
+      if (ignored.has(a.id)) { ign++; return; }
       const start = Date.parse(a.start_date);
       // Turf Ride nimmt als Start den ersten Punkt mit GPS; der kommt oft etwas nach dem Start der Aufzeichnung
       if (have.some(t => t - start > -1000 && t - start < 600000)) { dup++; return; }
@@ -100,10 +109,10 @@ async function icuSync() {
         const gain = elevGain(pts.map(q => q.ele));
         const out = [pts[0]];
         for (let j = 1; j < pts.length; j++) { const p0 = out[out.length - 1], q = pts[j]; if (j === pts.length - 1 || hav(p0.lat, p0.lon, q.lat, q.lon) >= 15) out.push(q); }
-        rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu" });
+        rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu", icuId: a.id });
       } catch (err) { skipped.broken++; if (errors.length < 2) errors.push(err.message); if (/abgelehnt|zu viele/.test(err.message)) break; }
     }
-    offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup });
+    offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup, ignoredBefore: ign });
   } catch (err) { setMsg(err.message, "err"); }
   icuBusy = false; icuRender();
 }

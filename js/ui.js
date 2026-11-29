@@ -188,13 +188,13 @@ async function handleFiles(files) {
 }
 /* Gelesene Fahrten anbieten: Doppelte aussortieren, dann Einzel-Vorschau (bis 5) oder Sammel-Übersicht.
    Auch für Fahrten von intervals.icu. */
-function offerRides({ rides, skipped, errors }, { skipExisting = false, dupBefore = 0 } = {}) {
+function offerRides({ rides, skipped, errors }, { skipExisting = false, dupBefore = 0, ignoredBefore = 0 } = {}) {
   pending = []; bulkMode = false;
   const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
   const fromZip = skipExisting;
   let dup = dupBefore;
   rides.forEach((g, i) => {
-    const gb = guessBike(g.type);
+    const gb = guessBike(g.type, g.name, g.creator);
     const raw = { id: "u" + Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5), name: g.name, rider: state.me, bike: gb.bike, source: "upload", imported: Date.now(), pts: g.pts, gain: g.gain };
     let preview;
     try { preview = buildRide(raw); } catch { skipped.broken++; return; }
@@ -202,13 +202,14 @@ function offerRides({ rides, skipped, errors }, { skipExisting = false, dupBefor
     if (pending.some(pr => same(pr.preview.start))) { dup++; return; }
     const replace = have.some(same);
     if (replace && fromZip) { dup++; return; }
-    pending.push({ raw, type: g.type, creator: g.creator, guess: gb, preview, replace });
+    pending.push({ raw, type: g.type, creator: g.creator, guess: gb, preview, replace, icuId: g.icuId });
   });
   pending.sort((a, b) => a.preview.start - b.preview.start);
   const parts = [];
   if (skipped.nogps) parts.push(`${skipped.nogps} ohne GPS (z. B. auf der Rolle)`);
   if (skipped.other) parts.push(`${skipped.other} andere Sportarten`);
   if (dup) parts.push(`${dup} schon vorhanden`);
+  if (ignoredBefore) parts.push(`${ignoredBefore} früher ausgelassen`);
   if (skipped.broken) parts.push(`${skipped.broken} nicht lesbar`);
   const notes = parts.length ? `Übersprungen: ${parts.join(", ")}.` : "";
   if (!pending.length) { setMsg(["Keine neuen Radfahrten gefunden.", notes, errors.join(" ")].filter(Boolean).join(" "), errors.length && !dup ? "err" : ""); return; }
@@ -225,11 +226,13 @@ function showBulk(notes) {
   $("pending").innerHTML = `
     <p class="pend-intro"><b>${n} neue Radfahrten gefunden</b> (${df(first)} bis ${df(last)}). ${esc(notes)}</p>
     <div class="chips">${Object.entries(counts).map(([k, c]) => `<span class="chip ex">${BIKES[k]}: ${c}</span>`).join("")}</div>
+    ${counts.city ? `<p class="note">Alltagsfahrten (bei Garmin „Radfahren“ statt „Rennradfahren“) sind <b>nicht ausgewählt</b>. Wenn du sie trotzdem hochlädst, werden sie gespeichert, zählen aber nicht für Felder. Die Art kannst du später über „Bearbeiten“ ändern.</p>` : ""}
     ${counts.ebike ? `<p class="note">E-Bike-Fahrten werden gespeichert, zählen aber nicht für Felder.</p>` : ""}
     ${unknown ? `<p class="note warn">${unknown} ${unknown === 1 ? "Fahrt hat" : "Fahrten haben"} keine Art in der Datei und ${unknown === 1 ? "wird" : "werden"} als Rennrad gespeichert. Ändern geht danach über „Bearbeiten“.</p>` : ""}
-    <label class="check bulk-all"><input type="checkbox" id="bulkAll" checked> Alle auswählen</label>
+    <label class="check bulk-all"><input type="checkbox" id="bulkAll"> Alle auswählen</label>
+    ${counts.city ? `<label class="check bulk-all"><input type="checkbox" id="bulkCity"> Alltagsfahrten mit hochladen (${counts.city})</label>` : ""}
     <ul class="bulk-list" id="bulkList">${pending.map((pr, i) => `
-      <li><label class="check"><input type="checkbox" data-i="${i}" checked>
+      <li><label class="check"><input type="checkbox" data-i="${i}"${pr.raw.bike === "city" ? "" : " checked"}>
         <span class="bl-date">${df(pr.preview.start)}</span><span class="bl-name">${esc(pr.raw.name)}</span>
         <span class="bl-km">${nf(pr.preview.stats.km, 1)} km</span><span class="bl-bike">${BIKES[pr.raw.bike]}</span></label></li>`).join("")}</ul>
     ${state.online ? `<p class="note">Hochgeladen wird nur die Strecke ohne Start und Ziel, unter deinem Namen <b>${esc(state.me)}</b>.</p>`
@@ -238,7 +241,8 @@ function showBulk(notes) {
   $("uploadArea").hidden = true; $("pending").hidden = false;
   const boxes = () => [...$("bulkList").querySelectorAll("input[type=checkbox]")];
   const update = () => { const c = boxes().filter(b => b.checked).length; $("pOk").textContent = c === 1 ? "1 Fahrt hochladen" : `${c} Fahrten hochladen`; $("pOk").disabled = !c; $("bulkAll").checked = c === n; };
-  $("bulkAll").onchange = e => { boxes().forEach(b => { b.checked = e.target.checked; }); update(); };
+  $("bulkAll").onchange = e => { boxes().forEach(b => { b.checked = e.target.checked; }); if ($("bulkCity")) $("bulkCity").checked = e.target.checked; update(); };
+  if ($("bulkCity")) $("bulkCity").onchange = e => { boxes().forEach(b => { if (pending[+b.dataset.i].raw.bike === "city") b.checked = e.target.checked; }); update(); };
   $("bulkList").addEventListener("change", update);
   update();
   $("pOk").onclick = () => confirmBulk(boxes().filter(b => b.checked).map(b => pending[+b.dataset.i]));
@@ -249,6 +253,8 @@ function showBulk(notes) {
 }
 async function confirmBulk(chosen) {
   if (!chosen.length) return;
+  // Nicht angehakte Fahrten von intervals.icu merken, damit sie beim nächsten Abruf nicht wiederkommen
+  icuIgnore(pending.filter(pr => pr.icuId && !chosen.includes(pr)).map(pr => pr.icuId));
   $("pOk").disabled = true; $("pCancel").disabled = true;
   const rides = chosen.map(pr => buildRide(Object.assign({}, pr.raw, { rider: state.me })));
   if (state.online) {
@@ -267,8 +273,8 @@ async function confirmBulk(chosen) {
   setMsg(`${rides.length} Fahrten übernommen.` + (stored ? "" : " Achtung: Der Browser-Speicher ist voll, nach dem Neuladen sind sie weg. Melde dich an, um sie dauerhaft zu speichern."), stored ? "good" : "err");
 }
 function pendChips(pr, bike) {
-  const f = pr.preview.stats.flags.filter(x => !/E-Bike/.test(x.text));
-  if (bike === "ebike") f.unshift({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  const f = pr.preview.stats.flags.filter(x => !isNoCountFlag(x));
+  if (NOCOUNT[bike]) f.unshift({ bad: true, text: NOCOUNT[bike] });
   return f.map(x => `<span class="chip ${x.bad ? "bad" : "warn"}">${x.bad ? "Nicht gewertet: " : ""}${esc(x.text)}</span>`).join("") || `<span class="chip ok">Wird gewertet</span>`;
 }
 function sourceName(creator) {

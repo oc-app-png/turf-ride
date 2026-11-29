@@ -37,7 +37,7 @@ create table public.rides (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   name text not null check (char_length(name) between 1 and 120),
-  bike text not null check (bike in ('road', 'gravel', 'mtb', 'ebike')),
+  bike text not null check (bike in ('road', 'gravel', 'mtb', 'ebike', 'city')),
   started_at timestamptz not null,
   km real not null check (km >= 0),
   gain_m real not null check (gain_m >= 0),

@@ -90,7 +90,8 @@ function fitBikeType(sport, sub) {
   if (sub === 8 || sub === 9) return "mountain_biking";           // mountain, downhill
   if (sub === 46 || sub === 11) return "gravel_cycling";          // gravel_cycling, cyclocross
   if (sub === 28 || sub === 47) return "e_bike";                  // e_bike_fitness, e_bike_mountain
-  return "road_biking";
+  if (sub == null || sub === 0) return "cycling";                 // allgemeines „Radfahren“ = Alltag
+  return "road_biking";                                           // 7 = road und Sonstiges
 }
 /* FIT-Datei in dieselbe Form bringen wie parseGpx: Punkte ausdünnen, Höhenmeter aus allen Punkten. */
 function fitToRide(buf, fname) {
@@ -106,7 +107,7 @@ function fitToRide(buf, fname) {
   return { name: fitDefaultName(type, start), pts: out, gain, type, creator: "Garmin", start };
 }
 function fitDefaultName(type, start) {
-  const what = { road_biking: "Rennradfahrt", gravel_cycling: "Gravel-Fahrt", mountain_biking: "MTB-Fahrt", e_bike: "E-Bike-Fahrt" }[type] || "Radfahrt";
+  const what = { road_biking: "Rennradfahrt", gravel_cycling: "Gravel-Fahrt", mountain_biking: "MTB-Fahrt", e_bike: "E-Bike-Fahrt", cycling: "Radfahrt" }[type] || "Radfahrt";
   return start ? `${what} am ${df(start)}` : what;
 }
 
