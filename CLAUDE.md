@@ -52,8 +52,9 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Entschieden, aber noch nicht eingebaut
 
-### Konten (eingebaut, Besitzer richtet Supabase noch ein)
-- Anmeldung: **E-Mail-Link** (eingebaut) und **Google** (Knopf erscheint automatisch, sobald Google in Supabase aktiviert ist).
+### Konten (eingebaut und eingerichtet)
+- Anmeldung: **E-Mail-Link** und **Google** (beides aktiv). Der Google-Knopf erscheint automatisch, wenn Supabase `external.google` meldet.
+- Google-OAuth: Projekt „Turf Ride“ in der Google Cloud Console, Client „Turf Ride Supabase“ (Webanwendung; JS-Quelle `https://oc-app-png.github.io`, Weiterleitung `https://kmxrxdeqmlgajoscsbzw.supabase.co/auth/v1/callback`). App steht im Status **„Test“**: Nur eingetragene **Testnutzer** (max. 100) können sich mit Google anmelden; neue Mitspieler*innen dort unter Zielgruppe → Testnutzer eintragen. Veröffentlichen braucht eine vollständige Branding-Seite (Startseite, Datenschutzerklärung, eigene Domain). Client-Schlüssel liegt nur beim Besitzer und in Supabase, nie im Repo.
 - Mitmachen: **nur mit Einladungscode** (`join_with_invite`). Mitglieder erstellen Codes im Konto-Kasten unter „Freund*innen einladen“.
 - Online-Modus: Feldgröße fest **500 m**, keine Beispielfahrten, kein Testmodus, Fahrer*in ist immer die angemeldete Person. Privatzone ist eine Konto-Einstellung und gilt ab dem nächsten Hochladen. Bearbeiten (Name, Art) und Löschen nur für eigene Fahrten.
 - Hochladen: Fahrt wird im Browser mit dem Zufallswert des Kontos um die Privatzone gekürzt, dann per `upsert` (gleiche Startzeit ersetzt) gespeichert. Gerechnet wird weiter im Browser über alle Fahrten.
