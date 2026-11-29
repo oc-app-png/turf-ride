@@ -97,6 +97,9 @@ aside { display: grid; gap: 14px; min-width: 0 }
 .check input { accent-color: var(--accent); width: 16px; height: 16px }
 .hint { font-size: .8rem; color: var(--muted); margin: 8px 0 0 }
 
+.board-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px }
+.board-head h2 { margin: 0 }
+.board-hint { margin: 0 0 6px }
 .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
 .board li { display: grid; grid-template-columns: 22px 12px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums }
 .board li:last-child { border-bottom: 0 }
@@ -172,7 +175,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     <div class="hud">
       <div class="stat you"><b id="hYou">0</b><small id="hYouL">Deine Felder</small></div>
       <div class="stat"><b id="hArea">0</b><small id="hAreaL">Dein km²</small></div>
-      <div class="stat"><b id="hAll">0</b><small>Alle Felder</small></div>
+      <div class="stat"><b id="hDisc">0</b><small id="hDiscL">Entdeckt</small></div>
     </div>
     <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
     <div class="tilewarn" id="tileWarn" hidden></div>
@@ -220,7 +223,14 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     </section>
 
     <section class="panel">
-      <h2>Rangliste</h2>
+      <div class="board-head">
+        <h2>Rangliste</h2>
+        <span class="seg" role="radiogroup" aria-label="Wertung">
+          <input type="radio" name="bmode" id="bmOwn" value="own" checked><label for="bmOwn">Revier</label>
+          <input type="radio" name="bmode" id="bmDisc" value="disc"><label for="bmDisc">Entdeckt</label>
+        </span>
+      </div>
+      <p class="hint board-hint" id="boardHint"></p>
       <ol class="board" id="board"></ol>
     </section>
 
@@ -241,6 +251,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <ol>
           <li>Die Karte ist in Sechsecke geteilt. Jedes Feld, durch das deine Strecke führt, zählt für dich.</li>
           <li>Wer zuletzt durch ein Feld fährt, dem gehört es. Die Fahrten werden nach Datum ausgewertet.</li>
+          <li>Zweite Wertung „Entdeckt“: alle Felder, die du jemals befahren hast. Die kann dir niemand mehr nehmen.</li>
           <li>Nicht gewertet werden Fahrten mit mehr als 45 km/h Schnitt, mehr als 90 km/h über eine Minute, GPS-Sprüngen oder unter 1 km Länge.</li>
           <li>Rund um Start und Ziel (einstellbar, standardmäßig 500 m) wird nichts angezeigt und nichts gezählt.</li>
           <li>Fahrten ohne Zeitstempel zählen, das Tempo kann dann aber nicht geprüft werden.</li>
@@ -262,7 +273,7 @@ if (!window.L) {
 const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
 const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
 const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
-const state = { rides: [], editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { rides: [], disc: new Map(), boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
 let colors = {};
 
 /* ---------- Helpers ---------- */
@@ -479,18 +490,21 @@ function recompute() {
     state.latRef = Math.round(sum / n * 2) / 2;
   }
   state.s = state.edge / Math.cos(state.latRef * RAD);
-  const owners = new Map();
+  const owners = new Map(), disc = new Map();
   act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
   act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
-    let nw = 0, cap = 0;
+    let nw = 0, cap = 0, mine = 0;
+    if (!disc.has(r.rider)) disc.set(r.rider, new Set());
+    const d = disc.get(r.rider);
     r.cells.forEach(k => {
+      if (!d.has(k)) { d.add(k); mine++; }
       const o = owners.get(k);
       if (!o) { nw++; const [q, rr] = k.split(",").map(Number); owners.set(k, { q, r: rr, rider: r.rider, visits: 1, ride: r, since: r }); }
       else { o.visits++; if (o.rider !== r.rider) { cap++; o.rider = r.rider; o.since = r; } o.ride = r; }
     });
-    r.newCells = nw; r.captured = cap;
+    r.newCells = nw; r.captured = cap; r.discovered = mine;
   });
-  state.owners = owners;
+  state.owners = owners; state.disc = disc;
   if (state.sel && !act.includes(state.sel)) state.sel = null;
 }
 
@@ -607,9 +621,13 @@ function render() {
   const you = counts.get(state.me) || 0, du = ["du", "ich"].includes(state.me.toLowerCase());
   $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
   $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
-  $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1); $("hAll").textContent = nf(state.owners.size);
+  $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1);
+  const discOf = n => (state.disc.get(n) || new Set()).size;
+  $("hDisc").textContent = nf(discOf(state.me)); $("hDiscL").textContent = du ? "Entdeckt" : `Entdeckt ${state.me}`;
 
-  const board = [...rideCount.keys()].map(n => ({ n, c: counts.get(n) || 0, rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
+  const byDisc = state.boardMode === "disc";
+  $("boardHint").textContent = byDisc ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen." : "Felder, die dir gerade gehören.";
+  const board = [...rideCount.keys()].map(n => ({ n, c: byDisc ? discOf(n) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
     <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
       <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
@@ -620,7 +638,7 @@ function render() {
   $("rides").innerHTML = list.length ? list.map(r => {
     const st = r.stats, chips = [];
     if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
-    if (st.valid) chips.push(`<span class="chip ok">${nf(r.newCells || 0)} neu · ${nf(r.captured || 0)} abgenommen</span>`);
+    if (st.valid) chips.push(`<span class="chip ok">${nf(r.discovered || 0)} entdeckt · ${nf(r.captured || 0)} abgenommen</span>`);
     st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
     if (r.id === state.editId) return `<li class="ride sel" data-id="${esc(r.id)}">
       <div class="ride-title"><b>Fahrt bearbeiten</b><small>${df(r.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
@@ -777,7 +795,7 @@ function confirmPending() {
   const stored = persist();
   refresh(); fit(added);
   const okText = added.length === 1
-    ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.newCells)} neue Felder, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
+    ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.discovered)} Felder neu entdeckt, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
     : `${added.length} Fahrten gespeichert.`;
   setMsg(okText + (stored ? "" : " Speichern im Browser hat nicht geklappt; nach dem Neuladen ist sie weg."), "good");
 }
@@ -804,7 +822,7 @@ document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener(
   state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
 }));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
-function savePrefs() { save(PREFS, { salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
+function savePrefs() { save(PREFS, { boardMode: state.boardMode, salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
@@ -851,6 +869,8 @@ if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
 if (prefs.base === "topo") state.base = "topo";
+if (prefs.boardMode === "disc") { state.boardMode = "disc"; $("bmDisc").checked = true; }
+document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
 bases[state.base].addTo(map);
 const stored = load(STORE, []);
 state.rides = SAMPLES.map(buildRide);

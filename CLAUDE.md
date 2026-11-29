@@ -21,6 +21,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Spielregeln (so umgesetzt)
 
 - Jedes Feld, durch das eine Strecke führt, zählt. Wer zuletzt (nach Datum) durch ein Feld fährt, dem gehört es.
+- Zweite Wertung **„Entdeckt“**: alle Felder, die eine Person jemals (gewertet) befahren hat; kann nicht verloren gehen. Rangliste umschaltbar „Revier“ / „Entdeckt“, oben in der Karte die eigene Zahl. Chip an jeder Fahrt: „X entdeckt · Y abgenommen“ (entdeckt = für diese Person neu).
 - Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
 - Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer*in immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
 - Testmodus: Mitspieler*innen (eigener Kasten unter der Rangliste): Solange es keine Konten gibt, wählt man dort per Dropdown, als wer man gerade spielt, oder legt mit „Neue*r Fahrer*in …“ eine Person an. Diese Person gilt als „du“ (oben „Deine Felder“, in der Rangliste „(du)“). Auswahl der Fahrer*in beim Hochladen und Bearbeiten nutzt dasselbe Dropdown. Fällt mit Konten weg.
@@ -45,5 +46,6 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
 - Import direkt aus Garmin, Wahoo oder Strava statt GPX-Datei
 - H3 als weltweit einheitliches Raster
-- Teams und Vereine, Felder verteidigen
+- **Offen (Besitzer entscheidet):** Besitz nach Punkten statt „zuletzt gefahren“, damit auf beliebten Strecken nicht immer die letzte Person gewinnt. Modell A: Fahrten der letzten 4 Wochen zählen gleich, max. 1 Punkt pro Person/Tag/Feld, Gleichstand bleibt beim bisherigen Besitz. Modell B: Punkte verfallen (Halbwertszeit z. B. 14 Tage). Empfehlung war A. Abgelehnt: Lebenspunkte/Verteidigung, Schutzzeit, Hotspots.
+- **Teams/Gruppen** (dem Besitzer wichtig, stärkt das Gruppengefühl): beliebte Strecken als Revier einer Gruppe. Später genauer besprechen, braucht eigentlich Konten.
 - Echte App für iOS und Android (z. B. React Native oder Flutter)
