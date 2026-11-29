@@ -44,6 +44,8 @@ create table public.rides (
   moving_s integer,
   avg_kmh real,
   has_time boolean not null default true,
+  -- Ergebnis der Tempo-Prüfung beim Hochladen: [{"bad": true, "text": "…"}, …] (E-Bike wird aus bike abgeleitet)
+  flags jsonb not null default '[]'::jsonb,
   -- sichtbare Abschnitte nach der Privatzone: [[[lat, lon, zeit_ms], ...], ...]
   track jsonb not null,
   created_at timestamptz not null default now(),
