@@ -62,6 +62,8 @@ function drawGrid() {
 }
 /* Ist eine Fahrt ausgewählt, bleiben ihre Strecke und ihre Felder unverändert; alles andere wird stark abgeschwächt. */
 const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
+/* Aussehen der Felder: befahrene (normal) und umschlossene. Umschlossene bewusst sehr zurückhaltend, weil sie große Flächen bilden. */
+const CELL = { fill: .2, line: .75, weight: 1.4, encFill: .09, encLine: .3, encWeight: .8 };
 function drawCells() {
   gCells.clearLayers();
   const sel = state.sel, groups = new Map();
@@ -74,8 +76,8 @@ function drawCells() {
   else state.owners.forEach((o, k) => add(k, o.q, o.r, o.rider, o.enclosed));
   groups.forEach(g => {
     const c = colorOf(g.rider);
-    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1.2 : g.enclosed ? 1.4 : 2.2, opacity: g.dim ? DIM.cellLine : g.enclosed ? .8 : 1,
-      dashArray: g.enclosed ? "3 4" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? .24 : .35, interactive: false }).addTo(gCells);
+    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1 : g.enclosed ? CELL.encWeight : CELL.weight, opacity: g.dim ? DIM.cellLine : g.enclosed ? CELL.encLine : CELL.line,
+      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? CELL.encFill : CELL.fill, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
