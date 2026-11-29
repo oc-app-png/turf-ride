@@ -214,7 +214,7 @@ function offerRides({ rides, skipped, errors }, { skipExisting = false, dupBefor
   const notes = parts.length ? `Übersprungen: ${parts.join(", ")}.` : "";
   if (!pending.length) { setMsg(["Keine neuen Radfahrten gefunden.", notes, errors.join(" ")].filter(Boolean).join(" "), errors.length && !dup ? "err" : ""); return; }
   if (pending.length <= 5) { setMsg([notes, errors.join(" ")].filter(Boolean).join(" ")); showPending(); }
-  else { setMsg(""); showBulk(notes); }
+  else { setMsg(errors.join(" "), errors.length ? "err" : ""); showBulk(notes); }
 }
 /* Sammel-Übersicht, z. B. nach dem Garmin-Export */
 function showBulk(notes) {

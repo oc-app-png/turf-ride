@@ -21,14 +21,23 @@ function icuIgnore(ids) {
   c.ignored = [...new Set((c.ignored || []).concat(ids))]; save(ICU_STORE, c);
 }
 
+/* Bei „zu vielen Anfragen“, Serverfehlern oder Verbindungsabbruch kurz warten und bis zu 3-mal neu versuchen. */
 async function icuFetch(path, key) {
-  let r;
-  try { r = await fetch(ICU_API + path, { headers: { Authorization: "Basic " + btoa("API_KEY:" + key), Accept: "application/json" } }); }
-  catch { throw new Error("intervals.icu ist gerade nicht erreichbar. Prüf deine Internetverbindung."); }
-  if (r.status === 401 || r.status === 403) throw new Error("intervals.icu hat den Schlüssel abgelehnt. Prüf, ob er vollständig kopiert ist, oder erzeuge einen neuen.");
-  if (r.status === 429) throw new Error("intervals.icu meldet zu viele Anfragen. Bitte in ein paar Minuten noch einmal versuchen.");
-  if (!r.ok) throw new Error(`intervals.icu antwortet mit Fehler ${r.status}.`);
-  return r.json();
+  for (let attempt = 0; ; attempt++) {
+    let r = null;
+    try { r = await fetch(ICU_API + path, { headers: { Authorization: "Basic " + btoa("API_KEY:" + key), Accept: "application/json" } }); } catch {}
+    const retry = !r || r.status === 429 || r.status >= 500;
+    if (retry && attempt < 3) {
+      const after = r && +r.headers.get("Retry-After");
+      await new Promise(res => setTimeout(res, after > 0 && after < 60 ? after * 1000 : 1500 * (attempt + 1) ** 2));
+      continue;
+    }
+    if (!r) throw new Error("intervals.icu ist gerade nicht erreichbar. Prüf deine Internetverbindung.");
+    if (r.status === 401 || r.status === 403) throw new Error("intervals.icu hat den Schlüssel abgelehnt. Prüf, ob er vollständig kopiert ist, oder erzeuge einen neuen.");
+    if (r.status === 429) throw new Error("intervals.icu meldet zu viele Anfragen.");
+    if (!r.ok) throw new Error(`intervals.icu antwortet mit Fehler ${r.status}.`);
+    return r.json();
+  }
 }
 
 /* Kasten im Upload-Bereich */
@@ -80,7 +89,7 @@ async function icuSync() {
     const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
     const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
     const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
-    let dup = 0, ign = 0;
+    let dup = 0, ign = 0, failed = 0;
     const todo = [], ignored = new Set(c.ignored || []);
     (Array.isArray(list) ? list : []).forEach(a => {
       const type = ICU_TYPES[a.type];
@@ -110,8 +119,12 @@ async function icuSync() {
         const out = [pts[0]];
         for (let j = 1; j < pts.length; j++) { const p0 = out[out.length - 1], q = pts[j]; if (j === pts.length - 1 || hav(p0.lat, p0.lon, q.lat, q.lon) >= 15) out.push(q); }
         rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu", icuId: a.id });
-      } catch (err) { skipped.broken++; if (errors.length < 2) errors.push(err.message); if (/abgelehnt|zu viele/.test(err.message)) break; }
+      } catch (err) {
+        if (/abgelehnt/.test(err.message)) throw err;
+        failed++; if (errors.length < 1) errors.push(err.message);
+      }
     }
+    if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann kommen sie dazu.`);
     offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup, ignoredBefore: ign });
   } catch (err) { setMsg(err.message, "err"); }
   icuBusy = false; icuRender();
