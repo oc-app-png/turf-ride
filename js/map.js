@@ -1,0 +1,112 @@
+/* Turf Ride · map.js — Karte (Leaflet): Kartenstile, Ebenen, Zeichnen von Raster, Feldern und Strecken.
+   Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich,
+   die Reihenfolge der <script>-Tags in index.html ist wichtig. */
+"use strict";
+
+/* ---------- Karte ---------- */
+const map = L.map("map", { zoomControl: false, worldCopyJump: true, minZoom: 4 }).setView([48.05, 11.4], 11);
+L.control.zoom({ position: "bottomright", zoomInTitle: "Hineinzoomen", zoomOutTitle: "Herauszoomen" }).addTo(map);
+L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+const bases = {
+  cyclosm: L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 20,
+    attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" target="_blank">CyclOSM</a> | Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende'
+  }),
+  topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+    subdomains: "abc", maxZoom: 17,
+    attribution: 'Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende, SRTM | Darstellung: &copy; <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a> (CC-BY-SA)'
+  })
+};
+const baseNames = { "CyclOSM (Radkarte)": bases.cyclosm, "OpenTopoMap (Höhenlinien)": bases.topo };
+L.control.layers(baseNames, null, { position: "topright", collapsed: $("map").clientWidth < 760 }).addTo(map);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank">Leaflet</a>');
+
+// Hinweis, falls Kartenbilder nicht laden
+const tileStat = new Map();
+Object.entries(bases).forEach(([key, layer]) => {
+  tileStat.set(layer, { ok: 0, err: 0 });
+  layer.on("tileload", () => { tileStat.get(layer).ok++; $("tileWarn").hidden = true; });
+  layer.on("tileerror", () => {
+    const st = tileStat.get(layer); st.err++;
+    if (st.ok === 0 && st.err >= 6 && map.hasLayer(layer)) {
+      const other = key === "cyclosm" ? "OpenTopoMap" : "CyclOSM";
+      $("tileWarn").innerHTML = `<p><b>Die Karte lädt gerade nicht.</b></p><p>Probier oben rechts ${other}. Wenn du die Datei direkt vom Computer geöffnet hast, kann der Kartendienst das blockieren; über eine Webadresse (z. B. GitHub Pages) klappt es.</p>`;
+      $("tileWarn").hidden = false;
+    }
+  });
+});
+map.on("baselayerchange", e => { state.base = e.layer === bases.topo ? "topo" : "cyclosm"; $("tileWarn").hidden = true; savePrefs(); });
+
+["grid", "cells", "routes", "pick"].forEach((n, i) => { map.createPane(n).style.zIndex = 410 + i * 10; });
+const rend = { grid: L.canvas({ pane: "grid" }), cells: L.canvas({ pane: "cells" }), routes: L.canvas({ pane: "routes" }), pick: L.svg({ pane: "pick" }) };
+const gGrid = L.layerGroup().addTo(map), gCells = L.layerGroup().addTo(map), gRoutes = L.layerGroup().addTo(map), gPick = L.layerGroup().addTo(map), gPreview = L.layerGroup().addTo(map);
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue("--" + n).trim();
+  colors = { muted: "#5b6470" };
+  for (let i = 1; i <= 6; i++) colors["p" + i] = g("p" + i);
+}
+function drawGrid() {
+  gGrid.clearLayers();
+  if (map.getZoom() < 12) return;
+  const b = map.getBounds(), s = state.s;
+  const [x0, y0] = proj(b.getSouth(), b.getWest()), [x1, y1] = proj(b.getNorth(), b.getEast());
+  const r0 = Math.floor(y0 / (1.5 * s)) - 1, r1 = Math.ceil(y1 / (1.5 * s)) + 1;
+  if ((r1 - r0) * ((x1 - x0) / (s * SQ3) + 3) > 3000) return;
+  const polys = [];
+  for (let r = r0; r <= r1; r++) {
+    const q0 = Math.floor(x0 / (s * SQ3) - r / 2) - 1, q1 = Math.ceil(x1 / (s * SQ3) - r / 2) + 1;
+    for (let q = q0; q <= q1; q++) polys.push(hexLatLngs(q, r));
+  }
+  L.polygon(polys, { renderer: rend.grid, color: "#2c3742", weight: .8, opacity: .28, fill: false, interactive: false }).addTo(gGrid);
+}
+/* Ist eine Fahrt ausgewählt, bleiben ihre Strecke und ihre Felder unverändert; alles andere wird stark abgeschwächt. */
+const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
+function drawCells() {
+  gCells.clearLayers();
+  const sel = state.sel, groups = new Map();
+  const add = (k, q, r, rider, enclosed) => {
+    const dim = !!sel && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "");
+    if (!groups.has(key)) groups.set(key, { rider, dim, enclosed, polys: [] });
+    groups.get(key).polys.push(hexLatLngs(q, r, .97));
+  };
+  if (state.view === "mine") (state.disc.get(state.me) || new Set()).forEach(k => { const [q, r] = qrOf(k); add(k, q, r, state.me, false); });
+  else state.owners.forEach((o, k) => add(k, o.q, o.r, o.rider, o.enclosed));
+  groups.forEach(g => {
+    const c = colorOf(g.rider);
+    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1.2 : g.enclosed ? 1.4 : 2.2, opacity: g.dim ? DIM.cellLine : g.enclosed ? .8 : 1,
+      dashArray: g.enclosed ? "3 4" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? .24 : .35, interactive: false }).addTo(gCells);
+  });
+}
+function drawRoutes() {
+  gRoutes.clearLayers();
+  const act = active().filter(r => state.view !== "mine" || r.rider === state.me), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
+  ordered.forEach(r => {
+    if (!r.segs.length) return;
+    const dim = !!state.sel && r !== state.sel;
+    if (!r.stats.valid) {
+      L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: 2.5, opacity: dim ? DIM.line : .9, dashArray: "6 6", interactive: false }).addTo(gRoutes);
+      return;
+    }
+    L.polyline(r.segs, { renderer: rend.routes, color: "#ffffff", weight: 5.5, opacity: dim ? DIM.halo : .9, interactive: false }).addTo(gRoutes);
+    L.polyline(r.segs, { renderer: rend.routes, color: colorOf(r.rider), weight: 2.8, opacity: dim ? DIM.line : 1, interactive: false }).addTo(gRoutes);
+  });
+}
+function drawPick() {
+  gPick.clearLayers();
+  if (state.cell) L.polygon(hexLatLngs(state.cell[0], state.cell[1]), { renderer: rend.pick, color: "#111820", weight: 3, fill: false, interactive: false }).addTo(gPick);
+}
+function drawAll() { drawGrid(); drawCells(); drawRoutes(); drawPick(); }
+map.on("moveend", drawGrid);
+map.on("click", e => {
+  const [x, y] = proj(e.latlng.lat, e.latlng.lng), c = axial(x, y);
+  state.cell = state.cell && state.cell[0] === c[0] && state.cell[1] === c[1] ? null : c;
+  renderCell(); drawPick();
+});
+function fit(list) {
+  list = list && list.length ? list : active();
+  if (!list.length) return;
+  const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
+  list.forEach(r => b.extend(r.bounds));
+  map.fitBounds(b, { paddingTopLeft: [20, 90], paddingBottomRight: [50, 30] });
+}

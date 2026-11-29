@@ -4,7 +4,9 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Stand
 
-- Prototyp, eine einzige Datei: `index.html` (HTML, CSS und JS inline, kein Build-Schritt).
+- Prototyp ohne Build-Schritt: `index.html` (Seitenaufbau), `css/style.css`, Skripte unter `js/`.
+- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `map` → `ui` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
+  - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `ui.js` Oberfläche und Bedienung · `main.js` Start
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
 - Kein Backend, keine Konten: Fahrten und Einstellungen liegen nur im `localStorage` des jeweiligen Browsers.
 - Entscheidung des Besitzers: **vorerst Web-Version bleiben** und dort alle Features einbauen. Native App (iOS/Android) erst später.
@@ -43,11 +45,22 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Arbeitsweise
 
-- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
+- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
 - Nach jeder Änderung auf `main` pushen. Der Besitzer lädt dann mit Strg + F5 neu.
 
 ## Entschieden, aber noch nicht eingebaut
+
+### Konten (nächster großer Schritt)
+- Backend: **Supabase** (Region Frankfurt). Seite bleibt auf GitHub Pages. Besitzer legt das Projekt an und gibt Projekt-URL und anon key.
+- Anmeldung: **E-Mail-Link und Google**.
+- Mitmachen: **erstmal nur Eingeladene** (z. B. Einladungscode).
+- Feldgröße für alle fest: **500 m** (Auswahl 250 m / 1 km fällt mit Konten weg).
+- Privatzone pro Konto, geheimer Zufallswert beim Konto. Fahrt wird im Browser gekürzt, bevor sie hochgeladen wird.
+- Spiellogik vorerst weiter im Browser (alle Fahrten laden, neu rechnen); bei vielen Nutzer*innen später auf den Server.
+- Bisherige Fahrten aus dem Browser per Knopf ins Konto übernehmen. Testmodus fällt weg.
+- Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum, Konto löschen können.
+- Offen: Original-GPX speichern ja/nein (Empfehlung: nein).
 
 - Noch offen: Zählweise der Feld-Rangliste Tage (jetzt), Wochen oder höchstens 2 Fahrten pro Woche (gegen unerreichbare Vielfahrer*innen).
 - Umschließen: Besitzer will beide Pläne („Nur freie“ / „Auch fremde“) mit echten Fahrten vergleichen und dann entscheiden. Obergrenze später ansehen.

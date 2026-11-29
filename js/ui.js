@@ -1,0 +1,321 @@
+/* Turf Ride · ui.js — Oberfläche: Seitenleiste, Feld-Info, Umkämpfte Felder, Hochladen, Bearbeiten, Bedienelemente.
+   Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich,
+   die Reihenfolge der <script>-Tags in index.html ist wichtig. */
+"use strict";
+
+/* ---------- Seitenleiste ---------- */
+function render() {
+  const act = active(), counts = new Map(), rideCount = new Map(), cellArea = 1.5 * SQ3 * state.edge ** 2 / 1e6;
+  state.owners.forEach(o => counts.set(o.rider, (counts.get(o.rider) || 0) + 1));
+  act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
+  const you = counts.get(state.me) || 0, du = ["du", "ich"].includes(state.me.toLowerCase());
+  const discOf = n => (state.disc.get(n) || new Set()).size;
+  if (state.view === "mine") {
+    const myRides = act.filter(r => r.rider === state.me).length;
+    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`; $("hYou").textContent = nf(discOf(state.me));
+    $("hAreaL").textContent = "km² befahren"; $("hArea").textContent = nf(discOf(state.me) * cellArea, 1);
+    $("hDiscL").textContent = "Fahrten"; $("hDisc").textContent = nf(myRides);
+  } else {
+    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
+    $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
+    $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1);
+    $("hDisc").textContent = nf(discOf(state.me)); $("hDiscL").textContent = du ? "Entdeckt" : `Entdeckt ${state.me}`;
+  }
+
+  const mode = state.boardMode;
+  $("boardHint").textContent = mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
+    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.";
+  const board = [...rideCount.keys()].map(n => ({ n, c: mode === "disc" ? discOf(n) : mode === "patch" ? (state.largest.get(n) || 0) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
+  $("board").innerHTML = board.length ? board.map((b, i) => `
+    <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
+      <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
+      <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
+    : `<li class="empty">Noch keine Fahrten.</li>`;
+
+  const list = act.filter(r => state.view !== "mine" || r.rider === state.me).sort((a, b) => b.start - a.start);
+  $("rides").innerHTML = list.length ? list.map(r => {
+    const st = r.stats, chips = [];
+    if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
+    if (st.valid) chips.push(`<span class="chip ok">${nf(r.discovered || 0)} entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</span>`);
+    st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
+    if (r.id === state.editId) return `<li class="ride sel" data-id="${esc(r.id)}">
+      <div class="ride-title"><b>Fahrt bearbeiten</b><small>${df(r.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
+      <div class="editor">
+        <label class="field"><span>Name der Fahrt</span><input type="text" id="eName" value="${esc(r.name)}" autocomplete="off"></label>
+        <label class="field"><span>Art der Fahrt</span><select id="eBike">${Object.entries(BIKES).map(([k, v]) => `<option value="${k}"${k === (r.bike || "road") ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+        <div class="field"><span id="eRiderL">Fahrer*in</span>${riderPicker("eRider", r.rider)}</div>
+        <div class="actions"><button type="button" class="btn primary" data-act="save">Speichern</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>
+      </div>
+    </li>`;
+    return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
+      <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
+        <span class="dot" style="background:${colorVar(r.rider)}"></span>
+        <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)} · ${BIKES[r.bike || "road"]}</small></span>
+      </button>
+      <div class="nums"><span><b>${nf(st.km, 1)}</b> km</span><span><b>${nf(st.gain)}</b> hm</span>${st.hasTime ? `<span>Ø <b>${nf(st.avg, 1)}</b> km/h</span>` : ""}<span><b>${nf(r.cells ? r.cells.size : 0)}</b> Felder</span></div>
+      <div class="chips">${chips.join("")}${r.source === "upload" ? `<span class="links"><button type="button" class="del edit-btn" data-act="edit">Bearbeiten</button><button type="button" class="del" data-act="del">Löschen</button></span>` : ""}</div>
+    </li>`;
+  }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
+
+  const bar = $("selBar");
+  if (state.sel) {
+    bar.innerHTML = `<span>Hervorgehoben: „${esc(state.sel.name)}“</span><button type="button" id="selClear">Alle zeigen</button>`;
+    bar.hidden = false;
+    $("selClear").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); };
+  } else bar.hidden = true;
+  renderMe();
+  renderFights();
+  renderCell();
+}
+function rankLi(x) {
+  return `<li class="${x.p === state.me ? "me" : ""}"><span>${x.rank}.</span><span class="dot" style="background:${colorVar(x.p)}"></span><span>${esc(x.p)}${x.p === state.me ? " (du)" : ""}</span><span>${x.n}</span></li>`;
+}
+function renderCell() {
+  const box = $("cellInfo");
+  if (!state.cell) { box.hidden = true; return; }
+  const [q, r] = state.cell, k = kOf(q, r), o = state.owners.get(k);
+  let html = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>`;
+  if (state.view === "mine") {
+    const ds = (state.visits.get(k) || new Map()).get(state.me);
+    html += ds && ds.length
+      ? `<p class="own" style="color:${colorVar(state.me)}">Hier warst du an ${ds.length} ${ds.length === 1 ? "Tag" : "Tagen"}.</p><p class="meta">Zuerst am ${dfDay(ds[0])}${ds.length > 1 ? `, zuletzt am ${dfDay(ds[ds.length - 1])}` : ""}</p>`
+      : `<p>Hier warst du noch nicht.</p>`;
+  } else if (!o) {
+    html += `<p>Hier ist noch niemand gefahren.</p><p class="tip good">Frei: Mit einer Fahrt hier gehört es dir.</p>`;
+  } else {
+    const rows = standing(k), mineOwn = o.rider === state.me;
+    html += `<p class="own" style="color:${colorVar(o.rider)}">${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`}${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
+      <p class="meta">${o.enclosed ? "Umschlossen" : "Erobert"} am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
+      ${o.first ? `<p class="meta">Entdeckt von ${esc(o.first.rider)} am ${df(o.first.ride.start)}</p>` : ""}`;
+    const shown = rows.slice(0, 2), meIdx = rows.findIndex(x => x.p === state.me);
+    let list = shown.map(rankLi).join("");
+    if (meIdx >= 2) {
+      if (meIdx > 2) list += `<li><span class="gap">…</span></li>`;
+      if (meIdx - 1 >= 2) list += rankLi(rows[meIdx - 1]);
+      list += rankLi(rows[meIdx]);
+    }
+    html += `<div class="rank-title">Fahrten in den letzten 4 Wochen</div><ol class="crank">${list}</ol>`;
+    if (mineOwn) {
+      const th = threats(k, rows);
+      if (th.length) html += th.length === 1
+        ? `<p class="tip hot">Achtung: ${esc(th[0])} ist dir auf den Fersen. Noch eine Fahrt, dann gehört das Feld ${esc(th[0])}.</p>`
+        : `<p class="tip hot">Achtung: ${esc(names(th))} sind dir auf den Fersen. Allen reicht eine Fahrt, um dir das Feld abzunehmen.</p>`;
+      else {
+        const others = rows.filter(x => x.p !== state.me && x.n > 0);
+        html += others.length ? `<p class="tip">Sicher: ${esc(others[0].p)} bräuchte noch ${need(k, others[0].p, rows)} Fahrten.</p>` : `<p class="tip">Sicher: Sonst fährt hier gerade niemand.</p>`;
+      }
+    } else {
+      const n = need(k, state.me, rows);
+      html += n === 1 ? `<p class="tip good">${o.enclosed ? "Umschlossen: " : ""}Nur noch 1 Fahrt, dann gehört dir das Feld.</p>`
+        : `<p class="tip">Dir fehlen noch ${n} Fahrten in den nächsten 4 Wochen.</p>`;
+    }
+  }
+  box.innerHTML = html; box.hidden = false;
+  $("cellX").onclick = () => { state.cell = null; renderCell(); drawPick(); };
+}
+function renderFights() {
+  const panel = $("fightsPanel");
+  if (state.view === "mine") { panel.hidden = true; return; }
+  panel.hidden = false;
+  const hot = [], close = [];
+  state.owners.forEach((o, k) => {
+    const rows = standing(k);
+    if (o.rider === state.me) { const th = threats(k, rows); if (th.length) hot.push({ k, text: `${names(th)} auf den Fersen` }); }
+    else {
+      const my = (rows.find(x => x.p === state.me) || { n: 0 }).n;
+      if (my > 0 && need(k, state.me, rows) === 1) close.push({ k, text: `gehört ${o.rider}` });
+    }
+  });
+  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 6).map(x => `<li><span>Feld ${x.k.replace(",", " / ")} · ${esc(x.text)}</span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 6 ? `<li><span class="hint">und ${arr.length - 6} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
+  $("fights").className = "fights";
+  $("fights").innerHTML = `<h3>Dir auf den Fersen (${hot.length})</h3>${ul(hot, "Keine deiner Felder ist gerade in Gefahr.")}
+    <h3>Nur noch 1 Fahrt (${close.length})</h3>${ul(close, "Gerade kein Feld, das du mit einer Fahrt holen kannst.")}`;
+}
+$("fights").addEventListener("click", e => {
+  const b = e.target.closest("[data-cell]"); if (!b) return;
+  const [q, r] = qrOf(b.dataset.cell), [cx, cy] = center(q, r), ll = unproj(cx, cy);
+  state.cell = [q, r]; map.setView(ll, Math.max(map.getZoom(), 14)); renderCell(); drawPick();
+});
+function refresh() { recompute(); render(); drawAll(); }
+
+/* ---------- Upload ---------- */
+function persist() {
+  const ups = state.rides.filter(r => r.source === "upload").map(r => ({
+    id: r.id, name: r.name, rider: r.rider, bike: r.bike || "road", imported: r.imported, gain: r.stats.gain,
+    pts: r.pts.map(p => [Math.round(p.lat * 1e6) / 1e6, Math.round(p.lon * 1e6) / 1e6, p.t, p.ele == null ? null : Math.round(p.ele * 10) / 10])
+  }));
+  return save(STORE, ups);
+}
+function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
+/* Fahrer-Auswahl: Dropdown mit vorhandenen Fahrer*innen und „Neue*r Fahrer*in …“ */
+function riderPicker(id, current, withApply) {
+  const list = riders(); if (!list.includes(current)) list.push(current);
+  return `<div class="rpick"><select id="${id}" class="rsel">${list.map(n => `<option value="${esc(n)}"${n === current ? " selected" : ""}>${esc(n)}</option>`).join("")}<option value="__new">Neue*r Fahrer*in …</option></select>
+    <div class="new-row" id="${id}Row" hidden><input type="text" id="${id}New" placeholder="Name" autocomplete="off" aria-label="Name der neuen Person">${withApply ? `<button type="button" class="btn primary" id="${id}Apply">Übernehmen</button>` : ""}</div></div>`;
+}
+function pickedRider(id) {
+  const sel = $(id); if (!sel) return null;
+  if (sel.value !== "__new") return sel.value;
+  return ($(id + "New").value || "").trim() || null;
+}
+document.addEventListener("change", e => {
+  if (!e.target.classList || !e.target.classList.contains("rsel")) return;
+  const row = $(e.target.id + "Row"), isNew = e.target.value === "__new";
+  row.hidden = !isNew; if (isNew) $(e.target.id + "New").focus();
+});
+function renderMe() {
+  $("mePick").innerHTML = riderPicker("me", state.me, true);
+  $("me").setAttribute("aria-labelledby", "meLbl");
+  $("me").addEventListener("change", () => { if ($("me").value !== "__new") setMe($("me").value); });
+  const apply = () => { const v = pickedRider("me"); if (v) setMe(v); else $("meNew").focus(); };
+  $("meApply").addEventListener("click", apply);
+  $("meNew").addEventListener("keydown", e => { if (e.key === "Enter") apply(); });
+}
+
+/* Hochladen in zwei Schritten: erst prüfen (Fahrer, Rad-Art), dann bestätigen. */
+let pending = [];
+async function handleFiles(files) {
+  const errors = [];
+  pending = [];
+  for (const f of files) {
+    try {
+      const { name, pts, gain, type, creator } = parseGpx(await f.text(), f.name);
+      const g = guessBike(type);
+      const raw = { id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, rider: state.me, bike: g.bike, source: "upload", imported: Date.now(), pts, gain };
+      pending.push({ raw, type, creator, guess: g, preview: buildRide(raw) });
+    } catch (e) { errors.push(`${f.name}: ${e.message}`); }
+  }
+  $("file").value = "";
+  setMsg(errors.join(" "), errors.length ? "err" : "");
+  if (pending.length) showPending();
+}
+function pendChips(pr, bike) {
+  const f = pr.preview.stats.flags.filter(x => !/E-Bike/.test(x.text));
+  if (bike === "ebike") f.unshift({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  return f.map(x => `<span class="chip ${x.bad ? "bad" : "warn"}">${x.bad ? "Nicht gewertet: " : ""}${esc(x.text)}</span>`).join("") || `<span class="chip ok">Wird gewertet</span>`;
+}
+function sourceName(creator) {
+  const c = (creator || "").toLowerCase();
+  return /garmin/.test(c) ? "Garmin" : /strava/.test(c) ? "Strava" : /wahoo/.test(c) ? "Wahoo" : /komoot/.test(c) ? "komoot" : /hammerhead|karoo/.test(c) ? "Hammerhead" : "der Datei";
+}
+const dur = sec => { const m = Math.round(sec / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+function showPending() {
+  const n = pending.length;
+  $("pending").innerHTML = `<p class="pend-intro">Bitte prüfen und bestätigen. Gespeichert wird erst nach „Hochladen“.</p>` + pending.map((pr, i) => {
+    const st = pr.preview.stats, g = pr.guess, src = sourceName(pr.creator);
+    const order = g.known ? [g.bike, ...Object.keys(BIKES).filter(k => k !== g.bike)] : Object.keys(BIKES);
+    const opts = (g.known ? "" : `<option value="" selected disabled>Bitte wählen …</option>`) +
+      order.map((k, j) => `<option value="${k}"${g.known && j === 0 ? " selected" : ""}>${BIKES[k]}${g.known && j === 0 ? ` (aus ${src})` : ""}</option>`).join("");
+    const note = g.known ? `${src} hat die Fahrt als „${esc(pr.type)}“ gespeichert.`
+      : g.other ? `Laut ${src}: „${esc(pr.type)}“. Ist das wirklich eine Radfahrt?` : `In ${src === "der Datei" ? "der Datei" : "den Daten von " + src} steht keine Art der Fahrt.`;
+    return `<div class="pend" data-i="${i}">
+      <div class="pend-head"><b>${esc(pr.raw.name)}</b><small>${df(pr.preview.start)}</small></div>
+      <div class="pstats">
+        <div><b>${nf(st.km, 1)}</b><small>km</small></div>
+        <div><b>${nf(st.gain)}</b><small>hm</small></div>
+        <div><b>${st.hasTime ? nf(st.avg, 1) : "–"}</b><small>Ø km/h</small></div>
+        <div><b>${st.hasTime ? dur(st.moving) : "–"}</b><small>Fahrzeit</small></div>
+      </div>
+      <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
+      <p class="note${g.known ? "" : " warn"}">${note}</p>
+      <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
+      <div class="field"><span id="pRiderL${i}">Fahrer*in</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>
+    </div>`;
+  }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
+  $("uploadArea").hidden = true; $("pending").hidden = false;
+  $("pending").querySelectorAll(".p-bike").forEach(sel => sel.addEventListener("change", () => {
+    sel.classList.remove("need");
+    const box = sel.closest(".pend"); box.querySelector(".p-chips").innerHTML = pendChips(pending[+box.dataset.i], sel.value);
+  }));
+  $("pOk").onclick = confirmPending;
+  $("pCancel").onclick = () => { closePending(); setMsg("Hochladen abgebrochen. Nichts wurde gespeichert."); };
+  gPreview.clearLayers();
+  pending.forEach(pr => L.polyline(pr.raw.pts.map(q => [q.lat, q.lon]), { color: "#111820", weight: 3, dashArray: "6 6", opacity: .85, interactive: false }).addTo(gPreview));
+  fit(pending.map(pr => pr.preview));
+  pending.forEach((_, i) => $("pRider" + i).setAttribute("aria-labelledby", "pRiderL" + i));
+  $("pBike0").focus();
+}
+function closePending() {
+  pending = []; gPreview.clearLayers();
+  $("pending").hidden = true; $("pending").innerHTML = ""; $("uploadArea").hidden = false;
+}
+function confirmPending() {
+  const missing = [...$("pending").querySelectorAll(".p-bike")].find(sel => !sel.value);
+  if (missing) { missing.classList.add("need"); missing.focus(); setMsg("Bitte wähle die Art der Fahrt aus.", "err"); return; }
+  const noName = pending.findIndex((_, i) => !pickedRider("pRider" + i));
+  if (noName >= 0) { $("pRider" + noName + "New").focus(); setMsg("Bitte gib einen Namen für die neue Person ein.", "err"); return; }
+  setMsg("");
+  const added = pending.map((pr, i) => {
+    const rider = pickedRider("pRider" + i);
+    const bike = $("pBike" + i).value || "road";
+    const ride = buildRide(Object.assign({}, pr.raw, { rider, bike }));
+    state.rides.push(ride); return ride;
+  });
+  closePending();
+  const one = added[added.length - 1];
+  state.sel = null; state.cell = null;
+  const stored = persist();
+  refresh(); fit(added);
+  const okText = added.length === 1
+    ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.discovered)} Felder neu entdeckt, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
+    : `${added.length} Fahrten gespeichert.`;
+  setMsg(okText + (stored ? "" : " Speichern im Browser hat nicht geklappt; nach dem Neuladen ist sie weg."), "good");
+}
+
+/* ---------- Ereignisse ---------- */
+function setMe(v) {
+  v = (v || "").trim() || "Du";
+  if (v === state.me) { render(); return; }
+  state.me = v; savePrefs(); render(); drawAll();
+  setMsg(`Du spielst jetzt als ${v}.`);
+}
+$("file").addEventListener("change", e => handleFiles([...e.target.files]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) handleFiles(f); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.gpx$/i.test(x.name)); if (f.length) handleFiles(f); } });
+
+document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
+  state.edge = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
+}));
+document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener("change", () => {
+  state.privacy = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
+}));
+$("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; state.sel = null; savePrefs(); refresh(); fit(); });
+
+$("rides").addEventListener("click", e => {
+  const btn = e.target.closest("[data-act]"); if (!btn) return;
+  const li = btn.closest(".ride"), ride = state.rides.find(r => r.id === li.dataset.id); if (!ride) return;
+  if (btn.dataset.act === "sel") {
+    state.sel = state.sel === ride ? null : ride; render(); drawCells(); drawRoutes();
+    if (state.sel) fit([ride]);
+  } else if (btn.dataset.act === "edit") {
+    state.editId = ride.id; render();
+    if ($("eRider")) $("eRider").setAttribute("aria-labelledby", "eRiderL");
+    const el = $("eBike"); if (el) el.focus();
+  } else if (btn.dataset.act === "cancel") {
+    state.editId = null; render();
+  } else if (btn.dataset.act === "save") {
+    const name = ($("eName").value || "").trim() || ride.name;
+    const rider = pickedRider("eRider");
+    if (!rider) { $("eRiderNew").focus(); return; }
+    const bike = $("eBike").value || "road";
+    const changed = name !== ride.name || rider !== ride.rider || bike !== (ride.bike || "road");
+    state.editId = null;
+    if (!changed) { render(); setMsg("Nichts geändert."); return; }
+    const upd = buildRide({ id: ride.id, name, rider, bike, source: "upload", imported: ride.imported, gain: ride.stats.gain, pts: ride.pts });
+    state.rides[state.rides.indexOf(ride)] = upd;
+    if (state.sel === ride) state.sel = upd;
+    state.cell = null;
+    const stored = persist(); refresh();
+    setMsg(`„${upd.name}“ gespeichert: ${rider} · ${BIKES[bike]}.` + (upd.stats.valid ? "" : " Wird nicht gewertet.") + (stored ? "" : " Speichern im Browser hat nicht geklappt."), stored ? "good" : "err");
+  } else if (btn.dataset.act === "del") {
+    state.editId = null;
+    state.rides = state.rides.filter(r => r !== ride); if (state.sel === ride) state.sel = null;
+    persist(); state.cell = null; refresh(); setMsg(`„${ride.name}“ gelöscht.`);
+  }
+});
+$("zFit").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); fit(); };
+try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
