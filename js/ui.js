@@ -23,8 +23,8 @@ function render() {
   }
 
   const mode = state.boardMode;
-  $("boardHint").textContent = mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
-    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.";
+  $("boardHint").textContent = `${CATS[state.cat]}-Revier · ` + (mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
+    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.");
   const board = [...rideCount.keys()].map(n => ({ n, c: mode === "disc" ? discOf(n) : mode === "patch" ? (state.largest.get(n) || 0) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
     <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
@@ -32,7 +32,7 @@ function render() {
       <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
     : `<li class="empty">Noch keine Fahrten.</li>`;
 
-  const list = act.filter(r => state.view !== "mine" || r.rider === state.me).sort((a, b) => b.start - a.start);
+  const list = listRides().filter(r => state.view !== "mine" || r.rider === state.me).sort((a, b) => b.start - a.start);
   $("rides").innerHTML = list.length ? list.map(r => {
     const st = r.stats, chips = [];
     if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
@@ -255,6 +255,7 @@ async function confirmBulk(chosen) {
   if (!chosen.length) return;
   // Nicht angehakte Fahrten von intervals.icu merken, damit sie beim nächsten Abruf nicht wiederkommen
   icuIgnore(pending.filter(pr => pr.icuId && !chosen.includes(pr)).map(pr => pr.icuId));
+  icuMarkKnown(chosen.filter(pr => pr.icuId).map(pr => pr.icuId));
   $("pOk").disabled = true; $("pCancel").disabled = true;
   const rides = chosen.map(pr => buildRide(Object.assign({}, pr.raw, { rider: state.me })));
   if (state.online) {
@@ -341,6 +342,7 @@ function confirmPending() {
   const one = added[added.length - 1];
   state.sel = null; state.cell = null;
   const stored = persist();
+  followCat(added);
   refresh(); fit(added);
   const okText = added.length === 1
     ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.discovered)} Felder neu entdeckt, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
@@ -350,12 +352,14 @@ function confirmPending() {
 
 /* ---------- Ereignisse ---------- */
 async function confirmPendingOnline() {
+  icuMarkKnown(pending.filter(pr => pr.icuId).map(pr => pr.icuId));
   const rides = pending.map((pr, i) => buildRide(Object.assign({}, pr.raw, { rider: state.me, bike: $("pBike" + i).value || "road" })));
   $("pOk").disabled = true; setMsg(rides.length === 1 ? "Wird hochgeladen …" : `${rides.length} Fahrten werden hochgeladen …`);
   const { ok, errors } = await uploadRidesOnline(rides);
   closePending();
   await reloadOnline(false);
   const mine = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
+  if (followCat(mine)) refresh();
   fit(mine);
   const one = mine[mine.length - 1];
   const okText = ok === 1 && one
@@ -409,7 +413,11 @@ $("rides").addEventListener("click", e => {
     if (name === ride.name && bike === ride.bike) { render(); setMsg("Nichts geändert."); return; }
     setMsg("Wird gespeichert …");
     backend.updateRide(ride.id, { name: name.slice(0, 120), bike })
-      .then(() => reloadOnline(false)).then(() => setMsg(`„${name}“ gespeichert: ${BIKES[bike]}.`, "good"), err => setMsg(err.message, "err"));
+      .then(() => reloadOnline(false)).then(() => {
+        const upd = state.rides.find(r => r.id === ride.id);
+        if (upd && followCat([upd])) refresh();
+        setMsg(`„${name}“ gespeichert: ${BIKES[bike]}.` + (NOCOUNT[bike] ? " Zählt nicht für Felder." : ""), "good");
+      }, err => setMsg(err.message, "err"));
   } else if (btn.dataset.act === "del" && ride.source === "cloud") {
     state.editId = null; setMsg("Wird gelöscht …");
     backend.deleteRide(ride.id).then(() => reloadOnline(false)).then(() => setMsg(`„${ride.name}“ gelöscht.`), err => setMsg(err.message, "err"));
@@ -425,7 +433,7 @@ $("rides").addEventListener("click", e => {
     state.rides[state.rides.indexOf(ride)] = upd;
     if (state.sel === ride) state.sel = upd;
     state.cell = null;
-    const stored = persist(); refresh();
+    const stored = persist(); followCat([upd]); refresh();
     setMsg(`„${upd.name}“ gespeichert: ${rider} · ${BIKES[bike]}.` + (upd.stats.valid ? "" : " Wird nicht gewertet.") + (stored ? "" : " Speichern im Browser hat nicht geklappt."), stored ? "good" : "err");
   } else if (btn.dataset.act === "del") {
     state.editId = null;
@@ -435,3 +443,18 @@ $("rides").addEventListener("click", e => {
 });
 $("zFit").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); fit(); };
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
+/* Revier wechseln (Rennrad / Gravel / MTB) */
+function setCat(cat) {
+  if (!CATS[cat]) return;
+  state.cat = cat; state.sel = null; state.cell = null; state.editId = null;
+  const el = $({ road: "cRoad", gravel: "cGravel", mtb: "cMtb" }[cat]); if (el) el.checked = true;
+  savePrefs(); refresh();
+}
+/* Nach Hochladen oder Bearbeiten ins Revier der Fahrt wechseln, damit man sie sieht. Gibt true zurück, wenn gewechselt wurde. */
+function followCat(rides) {
+  const cats = [...new Set(rides.map(catOf))];
+  if (cats.length !== 1 || cats[0] === "none" || cats[0] === state.cat) return false;
+  state.cat = cats[0]; state.sel = null; state.cell = null;
+  const el = $({ road: "cRoad", gravel: "cGravel", mtb: "cMtb" }[state.cat]); if (el) el.checked = true;
+  savePrefs(); return true;
+}

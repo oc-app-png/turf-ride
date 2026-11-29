@@ -16,6 +16,11 @@ const icuLoad = () => { const v = load(ICU_STORE, null); return v && v.key ? v :
 const icuForget = () => { try { localStorage.removeItem(ICU_STORE); } catch {} };
 const isoDay = t => new Date(t).toISOString().slice(0, 10);
 /* Bewusst ausgelassene Fahrten (in der Übersicht nicht angehakt) merken, damit sie nicht jedes Mal wieder kommen */
+/* Übernommene Fahrten merken, damit ihre Strecke nicht bei jedem Abruf neu geladen wird */
+function icuMarkKnown(ids) {
+  const c = icuLoad(); if (!c || !ids.length) return;
+  c.known = [...new Set((c.known || []).concat(ids))]; save(ICU_STORE, c);
+}
 function icuIgnore(ids) {
   const c = icuLoad(); if (!c || !ids.length) return;
   c.ignored = [...new Set((c.ignored || []).concat(ids))]; save(ICU_STORE, c);
@@ -48,6 +53,7 @@ function icuRender() {
     box.innerHTML = `
       <p class="icu-head"><b>intervals.icu</b> <span class="live">verbunden</span></p>
       <p class="hint" style="margin:0">Konto ${esc(c.id)} · Radfahrten ab ${df(Date.parse(c.since))}. Der Schlüssel ist nur in diesem Browser gespeichert.</p>
+      <p class="hint" style="margin:0">${state.online ? `Neue Rennrad-, Gravel- und MTB-Fahrten werden automatisch übernommen, solange Turf Ride geöffnet ist${c.checked ? ` (zuletzt geprüft ${new Date(c.checked).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr)` : ""}. Alltagsfahrten holst du über „Neue Fahrten holen“.` : "Melde dich an, damit neue Fahrten automatisch übernommen werden."}</p>
       <div class="actions"><button type="button" class="btn small primary" id="icuSync"${icuBusy ? " disabled" : ""}>Neue Fahrten holen</button><button type="button" class="btn small" id="icuOff">Trennen</button></div>
       ${(c.ignored || []).length ? `<button type="button" class="linkbtn" id="icuUnignore">${c.ignored.length} ausgelassene Fahrten wieder anbieten</button>` : ""}`;
     $("icuSync").onclick = () => icuSync();
@@ -81,51 +87,121 @@ function icuRender() {
 }
 
 /* Radfahrten seit dem gewählten Datum holen; Vorhandene werden vor dem Laden der Strecke aussortiert. */
+/* Neue Radfahrten bei intervals.icu einsammeln. Vorhandene und ausgelassene werden vor dem Laden der Strecke aussortiert.
+   auto = true: nur Rennrad, Gravel und MTB (Alltag und E-Bike werden gar nicht erst geladen), ohne Meldungen. */
+async function icuCollect(c, { auto = false, progress = () => {} } = {}) {
+  progress("Fahrten werden bei intervals.icu gesucht …");
+  const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
+  const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
+  const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
+  let dup = 0, ign = 0, failed = 0;
+  const todo = [], ignored = new Set(c.ignored || []), known = new Set(c.known || []), seen = [];
+  (Array.isArray(list) ? list : []).forEach(a => {
+    const type = ICU_TYPES[a.type];
+    if (!type) { if (a.type === "VirtualRide") skipped.nogps++; else skipped.other++; return; }
+    if (Array.isArray(a.stream_types) && !a.stream_types.includes("latlng")) { skipped.nogps++; return; }
+    if (ignored.has(a.id)) { ign++; return; }
+    if (known.has(a.id)) { dup++; return; }
+    if (auto && NOCOUNT[guessBike(type, a.name, "intervals.icu").bike]) return;
+    const start = Date.parse(a.start_date);
+    // Turf Ride nimmt als Start den ersten Punkt mit GPS; der kommt oft etwas nach dem Start der Aufzeichnung
+    if (have.some(t => t - start > -1000 && t - start < 600000)) { dup++; return; }
+    todo.push({ a, type, start });
+  });
+  for (let i = 0; i < todo.length; i++) {
+    if (!icuLoad()) throw new Error("Abgebrochen: Verbindung zu intervals.icu getrennt.");
+    const { a, type, start } = todo[i];
+    progress(`Strecken werden geladen … ${i + 1} von ${todo.length}`);
+    try {
+      const streams = await icuFetch(`/activity/${encodeURIComponent(a.id)}/streams.json?types=latlng,time,altitude`, c.key);
+      const st = {}; (Array.isArray(streams) ? streams : []).forEach(x => { st[x.type] = x; });
+      const lat = (st.latlng && st.latlng.data) || [], lon = (st.latlng && st.latlng.data2) || [], tm = (st.time && st.time.data) || [], alt = (st.altitude && st.altitude.data) || [];
+      const pts = [];
+      for (let j = 0; j < lat.length; j++) {
+        if (lat[j] == null || lon[j] == null || (lat[j] === 0 && lon[j] === 0)) continue;
+        pts.push({ lat: lat[j], lon: lon[j], ele: alt[j] == null ? null : alt[j], t: tm[j] == null ? null : start + tm[j] * 1000 });
+      }
+      if (pts.length < 2) { skipped.nogps++; continue; }
+      // Genaue Prüfung am ersten GPS-Punkt (die Vorauswahl über die Startzeit trifft nicht, wenn das GPS spät kommt)
+      if (have.some(t => Math.abs(t - pts[0].t) < 1000)) { dup++; seen.push(a.id); continue; }
+      const gain = elevGain(pts.map(q => q.ele));
+      const out = [pts[0]];
+      for (let j = 1; j < pts.length; j++) { const p0 = out[out.length - 1], q = pts[j]; if (j === pts.length - 1 || hav(p0.lat, p0.lon, q.lat, q.lon) >= 15) out.push(q); }
+      rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu", icuId: a.id });
+    } catch (err) {
+      if (/abgelehnt/.test(err.message)) throw err;
+      failed++; if (errors.length < 1) errors.push(err.message);
+    }
+  }
+  if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann ${failed === 1 ? "kommt sie" : "kommen sie"} dazu.`);
+  if (seen.length) icuMarkKnown(seen);
+  return { rides, skipped, errors, dup, ign, failed };
+}
+
+/* Abruf per Knopf: alles anbieten (Vorschau bzw. Sammel-Übersicht) */
 async function icuSync() {
   const c = icuLoad(); if (!c || icuBusy) return;
   icuBusy = true; icuRender();
   try {
-    setMsg("Fahrten werden bei intervals.icu gesucht …");
-    const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
-    const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
-    const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
-    let dup = 0, ign = 0, failed = 0;
-    const todo = [], ignored = new Set(c.ignored || []);
-    (Array.isArray(list) ? list : []).forEach(a => {
-      const type = ICU_TYPES[a.type];
-      if (!type) { if (a.type === "VirtualRide") skipped.nogps++; else skipped.other++; return; }
-      if (Array.isArray(a.stream_types) && !a.stream_types.includes("latlng")) { skipped.nogps++; return; }
-      if (ignored.has(a.id)) { ign++; return; }
-      const start = Date.parse(a.start_date);
-      // Turf Ride nimmt als Start den ersten Punkt mit GPS; der kommt oft etwas nach dem Start der Aufzeichnung
-      if (have.some(t => t - start > -1000 && t - start < 600000)) { dup++; return; }
-      todo.push({ a, type, start });
-    });
-    for (let i = 0; i < todo.length; i++) {
-      if (!icuLoad()) { setMsg("Abgebrochen: Verbindung zu intervals.icu getrennt."); icuBusy = false; icuRender(); return; }
-      const { a, type, start } = todo[i];
-      setMsg(`Strecken werden geladen … ${i + 1} von ${todo.length}`);
-      try {
-        const streams = await icuFetch(`/activity/${encodeURIComponent(a.id)}/streams.json?types=latlng,time,altitude`, c.key);
-        const st = {}; (Array.isArray(streams) ? streams : []).forEach(s => { st[s.type] = s; });
-        const lat = (st.latlng && st.latlng.data) || [], lon = (st.latlng && st.latlng.data2) || [], tm = (st.time && st.time.data) || [], alt = (st.altitude && st.altitude.data) || [];
-        const pts = [];
-        for (let j = 0; j < lat.length; j++) {
-          if (lat[j] == null || lon[j] == null || (lat[j] === 0 && lon[j] === 0)) continue;
-          pts.push({ lat: lat[j], lon: lon[j], ele: alt[j] == null ? null : alt[j], t: tm[j] == null ? null : start + tm[j] * 1000 });
-        }
-        if (pts.length < 2) { skipped.nogps++; continue; }
-        const gain = elevGain(pts.map(q => q.ele));
-        const out = [pts[0]];
-        for (let j = 1; j < pts.length; j++) { const p0 = out[out.length - 1], q = pts[j]; if (j === pts.length - 1 || hav(p0.lat, p0.lon, q.lat, q.lon) >= 15) out.push(q); }
-        rides.push({ name: a.name || fitDefaultName(type, start), pts: out, gain, type, creator: "intervals.icu", icuId: a.id });
-      } catch (err) {
-        if (/abgelehnt/.test(err.message)) throw err;
-        failed++; if (errors.length < 1) errors.push(err.message);
-      }
-    }
-    if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann ${failed === 1 ? "kommt sie" : "kommen sie"} dazu.`);
-    offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup, ignoredBefore: ign });
+    const res = await icuCollect(c, { progress: t => setMsg(t) });
+    icuSaveChecked();
+    offerRides(res, { skipExisting: true, dupBefore: res.dup, ignoredBefore: res.ign });
   } catch (err) { setMsg(err.message, "err"); }
   icuBusy = false; icuRender();
+}
+
+/* ---------- Automatischer Abruf (Stufe 1) ----------
+   Angemeldet und mit intervals.icu verbunden: beim Start und alle 15 Minuten (solange die Seite sichtbar ist)
+   neue Rennrad-, Gravel- und MTB-Fahrten ohne Rückfrage übernehmen und in der Karte melden. */
+const ICU_AUTO_EVERY = 15 * 60 * 1000;
+let icuAutoLast = 0;
+function icuSaveChecked() { const c = icuLoad(); if (c) { c.checked = Date.now(); save(ICU_STORE, c); } }
+async function icuAuto() {
+  const c = icuLoad();
+  if (!c || !state.online || icuBusy || pending.length) return;
+  icuAutoLast = Date.now(); icuBusy = true; icuRender();
+  try {
+    const res = await icuCollect(c, { auto: true });
+    icuSaveChecked();
+    if (res.rides.length) {
+      const rides = res.rides.map((g, i) => buildRide({ id: "a" + Date.now().toString(36) + i, name: g.name, rider: state.me, bike: guessBike(g.type, g.name, g.creator).bike, source: "upload", imported: Date.now(), pts: g.pts, gain: g.gain }));
+      const up = await uploadRidesOnline(rides);
+      icuMarkKnown(res.rides.filter((g, i) => !up.failed.has(rides[i].id)).map(g => g.icuId));
+      await reloadOnline(false);
+      const fresh = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
+      if (fresh.length) showAutoNote(fresh);
+    }
+  } catch (err) { console.warn("Automatischer Abruf von intervals.icu:", err.message); }
+  icuBusy = false; icuRender();
+}
+setInterval(() => { if (document.visibilityState === "visible" && Date.now() - icuAutoLast > ICU_AUTO_EVERY) icuAuto(); }, 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - icuAutoLast > ICU_AUTO_EVERY) icuAuto(); });
+
+/* Hinweis oben in der Karte: was automatisch übernommen wurde und was es gebracht hat (im jeweiligen Revier) */
+function showAutoNote(rides) {
+  const keep = state.cat, info = rides.map(r => ({ r, cat: catOf(r) }));
+  [...new Set(info.map(x => x.cat))].filter(c => CATS[c]).forEach(c => {
+    state.cat = c; recompute();
+    info.filter(x => x.cat === c).forEach(x => { const f = state.rides.find(y => y.id === x.r.id) || x.r; x.neu = f.discovered || 0; x.ab = f.captured || 0; });
+  });
+  state.cat = keep; recompute();
+  const box = $("autoNote");
+  let text;
+  if (info.length === 1) {
+    const x = info[0];
+    text = `Neue Fahrt von intervals.icu: „${esc(x.r.name)}“ · ${nf(x.r.stats.km, 1)} km · ${CATS[x.cat] || BIKES[x.r.bike]}` + (x.r.stats.valid ? ` · ${nf(x.neu)} Felder neu, ${nf(x.ab)} abgenommen` : "");
+  } else {
+    const per = {}; info.forEach(x => { per[x.cat] = (per[x.cat] || 0) + 1; });
+    text = `${info.length} neue Fahrten von intervals.icu übernommen (${Object.entries(per).map(([c, n]) => `${CATS[c] || c} ${n}`).join(", ")})`;
+  }
+  box.innerHTML = `<span>${text}</span><button type="button" id="autoShow">Zeigen</button><button type="button" class="x" id="autoX" aria-label="Hinweis schließen">×</button>`;
+  box.hidden = false;
+  $("autoX").onclick = () => { box.hidden = true; };
+  $("autoShow").onclick = () => {
+    box.hidden = true;
+    const first = info.find(x => CATS[x.cat]);
+    if (first && first.cat !== state.cat) setCat(first.cat);
+    if (info.length === 1) { state.sel = state.rides.find(y => y.id === info[0].r.id) || null; render(); drawCells(); drawRoutes(); }
+    fit(info.map(x => state.rides.find(y => y.id === x.r.id) || x.r));
+  };
 }

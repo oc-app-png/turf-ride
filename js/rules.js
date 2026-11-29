@@ -79,10 +79,10 @@ function largestPatch(cells) {
 }
 
 function recompute() {
-  const act = active();
-  if (act.length) {
+  const act = active(), all = pool();
+  if (all.length) {
     let sum = 0, n = 0;
-    act.forEach(r => r.pts.forEach((p, i) => { if (i % 20 === 0) { sum += p.lat; n++; } }));
+    all.forEach(r => r.pts.forEach((p, i) => { if (i % 20 === 0) { sum += p.lat; n++; } }));
     state.latRef = Math.round(sum / n * 2) / 2;
   }
   state.s = state.edge / Math.cos(state.latRef * RAD);

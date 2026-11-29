@@ -66,6 +66,8 @@ async function goOnline() {
   applyModeUI();
   acctStage = "member"; acctRender();
   await reloadOnline(true);
+  icuRender();
+  icuAuto();
 }
 async function reloadOnline(fitAfter) {
   try {
@@ -84,7 +86,7 @@ function goLocal() {
   state.me = l.me || "Du"; state.edge = l.edge || 500; state.privacy = l.privacy == null ? 500 : l.privacy; state.showSamples = l.showSamples !== false;
   state.sel = null; state.cell = null; state.editId = null;
   if (pending.length) closePending();
-  loadLocalRides(); applyModeUI(); refresh(); fit();
+  loadLocalRides(); applyModeUI(); refresh(); fit(); icuRender();
 }
 /* Was im Online-Modus anders aussieht */
 function applyModeUI() {
