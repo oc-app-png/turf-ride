@@ -124,7 +124,7 @@ async function icuSync() {
         failed++; if (errors.length < 1) errors.push(err.message);
       }
     }
-    if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann kommen sie dazu.`);
+    if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann ${failed === 1 ? "kommt sie" : "kommen sie"} dazu.`);
     offerRides({ rides, skipped, errors }, { skipExisting: true, dupBefore: dup, ignoredBefore: ign });
   } catch (err) { setMsg(err.message, "err"); }
   icuBusy = false; icuRender();
