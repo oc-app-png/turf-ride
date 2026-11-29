@@ -20,7 +20,13 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Spielregeln (so umgesetzt)
 
-- Jedes Feld, durch das eine Strecke führt, zählt. Wer zuletzt (nach Datum) durch ein Feld fährt, dem gehört es.
+- **Feld-Rangliste:** Jedes Feld zählt pro Person die Fahrtage der letzten 28 Tage (`WINDOW`, höchstens 1 pro Tag, Kalendertag Europe/Berlin). Kein Bonus.
+- **Erobern nur durch Fahren:** Fahrten werden nach Datum abgespielt. Wer durchfährt und danach allein ganz oben steht, bekommt das Feld. Gleichstand gewinnt der Besitz. Ohne Fahrt ändert sich nie etwas (Platzhirsch). Erklär-Satz: „Fährst du durch ein Feld und stehst danach in seiner Rangliste ganz oben, gehört es dir. Sonst bleibt es, wem es gehört.“
+- **Umschließen** (Einstellung „Aus / Nur freie / Auch fremde“, Standard „Nur freie“, die zwei Pläne zum Vergleichen): Nach jeder Fahrt wird alles, was von eigenen Feldern plus den Feldern dieser Fahrt plus den eigenen Privatzonen ganz umringt ist, zu „umschlossen“ (gestrichelt). Bei „Nur freie“ nur Felder ohne Besitz, bei „Auch fremde“ auch Felder anderer. Umschlossene Felder sind schwach: Wer durchfährt, übernimmt sofort. Fährt man selbst durch, werden sie normal. Keine Obergrenze (Beispielrunde mit 12 km Radius umschließt rund 400 km²).
+- **Feld-Info** (Feld antippen): Besitz („Gehört dir“), erobert/umschlossen am, Entdecker*in, Feld-Rangliste mit Platz 1, Platz 2 und eigenem Platz samt Person davor, Knapp-dran-Hinweis für beide Seiten („… ist dir auf den Fersen“, „Nur noch 1 Fahrt …“, „Dir fehlen noch N Fahrten“).
+- **Umkämpfte Felder** (Kasten unter der Rangliste): eigene Felder, die jemand mit der nächsten Fahrt holen kann, und fremde Felder, die man selbst mit 1 Fahrt holt.
+- **Meine Karte** (Umschalter unten in der Karte „Wettbewerb / Meine Karte“): nur eigene jemals befahrene Felder und eigene Fahrten, ohne Wettbewerb. Feld-Info zeigt, an wie vielen Tagen man dort war.
+- Rangliste umschaltbar: **Revier** (Felder im Besitz, inkl. umschlossene), **Am Stück** (größtes zusammenhängendes Revier), **Entdeckt**.
 - Zweite Wertung **„Entdeckt“**: alle Felder, die eine Person jemals (gewertet) befahren hat; kann nicht verloren gehen. Rangliste umschaltbar „Revier“ / „Entdeckt“, oben in der Karte die eigene Zahl. Chip an jeder Fahrt: „X entdeckt · Y abgenommen“ (entdeckt = für diese Person neu).
 - Nicht gewertet: Ø über 45 km/h, über 90 km/h für eine Minute, GPS-Sprünge, unter 1 km, E-Bike-Fahrten.
 - Privatzone: Rund um Start und Ziel (Aus, 500 m Standard, 1 km) wird nichts gezeichnet und nichts gezählt. Der Kreismittelpunkt ist um bis zu 150 m verschoben und der Radius um 150 m größer, damit man den Startpunkt nicht aus der Lücke ablesen kann. Die Verschiebung ist **pro Fahrer*in immer gleich** (geheimer Zufallswert `salt` in den Einstellungen + Name), sonst könnte man sie über viele Fahrten herausmitteln. Mit Backend später: Zufallswert pro Konto auf dem Server.
@@ -43,27 +49,12 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Entschieden, aber noch nicht eingebaut
 
-### Besitz eines Felds (ersetzt „wer zuletzt fährt“)
-- Jedes Feld hat eine eigene **Feld-Rangliste**: Fahrten in den letzten 4 Wochen, höchstens 1 pro Person und Tag. Kein Frische-Bonus, damit man von „Fahrten“ statt „Punkten“ sprechen kann.
-- **Erobern nur durch Fahren:** Wer durchfährt und danach in der Feld-Rangliste **ganz oben** steht, bekommt das Feld. Gleichstand gewinnt der Besitz.
-- **Platzhirsch:** Ohne Fahrt wechselt nie etwas, auch wenn der Besitz dort nicht mehr fährt.
-- Für Nutzer*innen erklärt in einem Satz: „Fährst du durch ein Feld und stehst danach in seiner Rangliste ganz oben, gehört es dir. Sonst bleibt es, wem es gehört.“
-- Abgelehnt: Punkte-Verfall (Modell B), Lebenspunkte/Verteidigung, Schutzzeit, Hotspots, Zustand „offen“ (Besitz verliert Feld ohne Fahrt).
-- Noch offen: Zählweise Tage, Wochen oder höchstens 2 Fahrten pro Woche (gegen unerreichbare Vielfahrer*innen).
-
-### Anzeige und Hinweise
-- Beim Antippen eines Felds: Platz 1 (Besitz, „Gehört dir“ bei sich selbst), Platz 2 (nächste Herausforder*in), eigener Platz mit der Person direkt davor. Auch bei vielen Nutzer*innen nicht die ganze Liste.
-- **Knapp-dran-Hinweise für beide Seiten:** „Achtung, Pablo ist dir auf den Fersen“ und „Nur noch 1 Fahrt, dann gehört dir das Feld“. In der Web-Version beim Feld und als Liste „Umkämpfte Felder“, Benachrichtigungen erst mit Konten.
-- **Entdecker*in-Ehre:** Wer ein Feld als erste Person befahren hat, wird dort dauerhaft genannt.
-- **Meine Karte:** eigener Bereich ohne Wettbewerb, nur die eigenen jemals gefahrenen Felder und Strecken.
-
-### Umschließen (Idee des Besitzers, noch in Diskussion)
-- Freie Felder, die komplett von eigenen Feldern umgeben sind, gehören auch einem. Belohnt große Runden.
-- Mit der Feld-Rangliste sind umschlossene Felder automatisch „schwach“: Der Besitz hat dort 0 Fahrten, wer durchfährt, übernimmt sofort. So wird großen Runden innen etwas abgenommen.
-- Offen: Obergrenze ja/nein, Umgang mit Feldern im Inneren, die schon jemand anderem gehören (Vorschlag: bleiben bei ihrem Besitz).
+- Noch offen: Zählweise der Feld-Rangliste Tage (jetzt), Wochen oder höchstens 2 Fahrten pro Woche (gegen unerreichbare Vielfahrer*innen).
+- Umschließen: Besitzer will beide Pläne („Nur freie“ / „Auch fremde“) mit echten Fahrten vergleichen und dann entscheiden. Obergrenze später ansehen.
+- Abgelehnt beim Besitz: Punkte-Verfall, Lebenspunkte/Verteidigung, Schutzzeit, Hotspots, Zustand „offen“.
 
 ### Zusammenhängende Reviere
-- Größtes zusammenhängendes Revier als mögliche Wertung. Für Teams wichtig, weil Lücken zwischen Gebieten gemeinsam geschlossen werden.
+- Als Wertung „Am Stück“ eingebaut. Für Teams wichtig, weil Lücken zwischen Gebieten gemeinsam geschlossen werden.
 
 ### Teams
 - Team-Revier entsteht **nur aus Gruppenfahrten**: mindestens 2 Team-Mitglieder gleichzeitig am selben Ort (z. B. Start innerhalb von 15 Min. und mindestens 70 % der Fahrt höchstens 200 m auseinander). Getrennt fahren bringt dem Team nichts.

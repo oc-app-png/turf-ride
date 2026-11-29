@@ -68,6 +68,25 @@ button, input, select { font: inherit; color: inherit }
 .cell h3 button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; padding: 0 2px }
 .cell p, .tilewarn p { margin: 2px 0 }
 .cell .who { font-weight: 600 }
+.seg.viewsw { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 800; background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,.15) }
+.viewsw label { white-space: nowrap }
+.cell { bottom: 80px !important }
+.cell .own { font-weight: 600 }
+.cell .meta { color: var(--muted); font-size: .82rem }
+.cell .rank-title { margin: 8px 0 2px; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
+.crank { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; font-variant-numeric: tabular-nums }
+.crank li { display: grid; grid-template-columns: 26px 12px minmax(0, 1fr) auto; gap: 6px; align-items: center }
+.crank .gap { display: block; color: var(--muted); padding-left: 32px }
+.crank .me { font-weight: 600 }
+.cell .tip { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: var(--bg); font-size: .84rem }
+.cell .tip.hot { color: var(--bad) }
+.cell .tip.good { color: var(--ok) }
+.tag-enc { font-size: .72rem; border: 1px dashed currentColor; border-radius: 99px; padding: 0 6px; margin-left: 4px; font-weight: 500 }
+.fights h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 10px 0 4px; font-weight: 600 }
+.fights h3:first-child { margin-top: 0 }
+.fights ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.fights li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .88rem; font-variant-numeric: tabular-nums }
+.fights li button { border: 0; background: none; color: var(--accent); text-decoration: underline; cursor: pointer; font-size: .82rem; padding: 2px 0 }
 .fitbtn { position: absolute; right: 10px; bottom: 96px; z-index: 800; border: 2px solid rgba(0,0,0,.2); background: #fff; color: #222; border-radius: 4px; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; width: 34px; height: 34px; cursor: pointer; background-clip: padding-box }
 .fitbtn:hover { background: #f4f4f4 }
 
@@ -180,6 +199,10 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
     <div class="tilewarn" id="tileWarn" hidden></div>
     <div class="cell" id="cellInfo" hidden></div>
+    <div class="viewsw seg" role="radiogroup" aria-label="Ansicht">
+      <input type="radio" name="view" id="vGame" value="game" checked><label for="vGame">Wettbewerb</label>
+      <input type="radio" name="view" id="vMine" value="mine"><label for="vMine">Meine Karte</label>
+    </div>
   </section>
 
   <aside>
@@ -217,6 +240,15 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
       </div>
       <p class="hint">Rund um Start und Ziel wird die Strecke nicht gezeigt und zählt nicht als Feld. So bleibt geheim, wo du wohnst.</p>
       <div class="row">
+        <span class="row-lbl" id="encLbl">Umschließen</span>
+        <span class="seg" role="radiogroup" aria-labelledby="encLbl">
+          <input type="radio" name="enc" id="encOff" value="off"><label for="encOff">Aus</label>
+          <input type="radio" name="enc" id="encFree" value="free" checked><label for="encFree">Nur freie</label>
+          <input type="radio" name="enc" id="encAll" value="all"><label for="encAll">Auch fremde</label>
+        </span>
+      </div>
+      <p class="hint">Felder, die ganz von deinen Feldern umringt sind, gehören auch dir (gestrichelt). Wer dort durchfährt, übernimmt sie sofort. Bei „Auch fremde“ werden auch Felder anderer im Inneren übernommen.</p>
+      <div class="row">
         <label class="check"><input type="checkbox" id="samples" checked> Beispielfahrten anzeigen</label>
       </div>
       <p class="hint">Die Beispielfahrten sind ausgedacht und folgen keinen echten Straßen.</p>
@@ -227,11 +259,17 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <h2>Rangliste</h2>
         <span class="seg" role="radiogroup" aria-label="Wertung">
           <input type="radio" name="bmode" id="bmOwn" value="own" checked><label for="bmOwn">Revier</label>
+          <input type="radio" name="bmode" id="bmPatch" value="patch"><label for="bmPatch">Am Stück</label>
           <input type="radio" name="bmode" id="bmDisc" value="disc"><label for="bmDisc">Entdeckt</label>
         </span>
       </div>
       <p class="hint board-hint" id="boardHint"></p>
       <ol class="board" id="board"></ol>
+    </section>
+
+    <section class="panel" id="fightsPanel">
+      <h2>Umkämpfte Felder</h2>
+      <div id="fights"></div>
     </section>
 
     <section class="panel testmode">
@@ -250,7 +288,10 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
         <summary>Spielregeln</summary>
         <ol>
           <li>Die Karte ist in Sechsecke geteilt. Jedes Feld, durch das deine Strecke führt, zählt für dich.</li>
-          <li>Wer zuletzt durch ein Feld fährt, dem gehört es. Die Fahrten werden nach Datum ausgewertet.</li>
+          <li>Jedes Feld hat eine eigene Rangliste: Wie oft war jede Person in den letzten 4 Wochen dort (höchstens einmal pro Tag)?</li>
+          <li><b>Fährst du durch ein Feld und stehst danach in seiner Rangliste ganz oben, gehört es dir.</b> Sonst bleibt es, wem es gehört. Bei Gleichstand behält es der Besitz.</li>
+          <li>Ohne Fahrt ändert sich nichts: Ein Feld bleibt beim Besitz, bis jemand vorbeifährt und dabei ganz oben steht.</li>
+          <li>Umschließen: Felder, die ganz von deinen Feldern umringt sind, gehören auch dir. Wer dort durchfährt, übernimmt sie sofort.</li>
           <li>Zweite Wertung „Entdeckt“: alle Felder, die du jemals befahren hast. Die kann dir niemand mehr nehmen.</li>
           <li>Nicht gewertet werden Fahrten mit mehr als 45 km/h Schnitt, mehr als 90 km/h über eine Minute, GPS-Sprüngen oder unter 1 km Länge.</li>
           <li>Rund um Start und Ziel (einstellbar, standardmäßig 500 m) wird nichts angezeigt und nichts gezählt.</li>
@@ -273,7 +314,7 @@ if (!window.L) {
 const RAD = Math.PI / 180, RE = 6378137, SQ3 = Math.sqrt(3);
 const STORE = "rr-rides-v1", PREFS = "rr-prefs-v2";
 const LIMITS = { avg: 45, sustained: 90, minKm: 1 };
-const state = { rides: [], disc: new Map(), boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { rides: [], disc: new Map(), visits: new Map(), largest: new Map(), enclose: "free", view: "game", boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
 let colors = {};
 
 /* ---------- Helpers ---------- */
@@ -461,7 +502,7 @@ function applyPrivacy(r) {
     if (!seg) { seg = []; run = []; segs.push(seg); runs.push(run); }
     seg.push([p[i].lat, p[i].lon]); run.push(r.xy[2 * i], r.xy[2 * i + 1]);
   }
-  r.segs = segs; r.runs = runs;
+  r.segs = segs; r.runs = runs; r.zones = zones; r.zoneR = R;
 }
 function cellsOf(ride) {
   const set = new Set(), step = state.s * 0.35;
@@ -482,6 +523,74 @@ const active = () => state.rides.filter(r => r.source !== "sample" || state.show
 function riders() { const list = [state.me]; active().forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
 const colorVar = name => `var(--p${riders().indexOf(name) % 6 + 1})`;
 const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
+/* ---------- Feld-Rangliste ----------
+   Jedes Feld zählt pro Person die Fahrtage der letzten 28 Tage (höchstens 1 pro Tag).
+   Erobern nur durch Fahren: Wer durchfährt und danach allein ganz oben steht, bekommt das Feld.
+   Gleichstand gewinnt der Besitz. Ohne Fahrt ändert sich nie etwas (Platzhirsch). */
+const WINDOW = 28;
+const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+const dayNum = t => { const [y, m, d] = dayFmt.format(new Date(t)).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+const countIn = (days, to) => { let n = 0; for (let i = days.length - 1; i >= 0 && days[i] > to - WINDOW; i--) if (days[i] <= to) n++; return n; };
+const NB = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+const kOf = (q, r) => q + "," + r;
+const qrOf = k => k.split(",").map(Number);
+
+/* Zellen, die die Privatzonen einer Fahrt abdecken: zählen nie, schließen aber beim Umschließen die Lücke am Start/Ziel. */
+function zoneCells(r) {
+  const out = [];
+  if (!r.zones || !r.zones.length) return out;
+  const f = 1 / Math.cos(state.latRef * RAD), Rm = r.zoneR * f + state.s;
+  r.zones.forEach(z => {
+    const [zx, zy] = proj(z.lat, z.lon), [q0, r0] = axial(zx, zy), n = Math.ceil(Rm / (state.s * 1.5)) + 1;
+    for (let dq = -n; dq <= n; dq++) for (let dr = -n; dr <= n; dr++) {
+      const [cx, cy] = center(q0 + dq, r0 + dr);
+      if (Math.hypot(cx - zx, cy - zy) <= Rm) out.push(kOf(q0 + dq, r0 + dr));
+    }
+  });
+  return out;
+}
+/* Umschließen: Alles, was von eigenen Feldern plus den Feldern dieser Fahrt (plus Privatzonen) ganz umringt ist.
+   Eine gefahrene Runde umschließt also immer ihr Inneres, auch wenn einzelne Ringfelder jemand anderem gehören. */
+function enclosedBy(walls, seeds) {
+  const seen = new Set(), inner = [];
+  seeds.forEach(sk => {
+    if (!walls.has(sk) || seen.has(sk)) return;
+    const comp = [sk]; seen.add(sk);
+    let qa = Infinity, qb = -Infinity, ra = Infinity, rb = -Infinity;
+    for (let i = 0; i < comp.length; i++) {
+      const [q, r] = qrOf(comp[i]);
+      qa = Math.min(qa, q); qb = Math.max(qb, q); ra = Math.min(ra, r); rb = Math.max(rb, r);
+      NB.forEach(([a, b]) => { const nk = kOf(q + a, r + b); if (walls.has(nk) && !seen.has(nk)) { seen.add(nk); comp.push(nk); } });
+    }
+    if (comp.length < 6) return;
+    qa--; qb++; ra--; rb++;
+    if ((qb - qa + 1) * (rb - ra + 1) > 400000) return;
+    const out = new Set(), stack = [];
+    for (let q = qa; q <= qb; q++) for (let r = ra; r <= rb; r++) {
+      if (q !== qa && q !== qb && r !== ra && r !== rb) continue;
+      const k = kOf(q, r); if (!walls.has(k) && !out.has(k)) { out.add(k); stack.push([q, r]); }
+    }
+    while (stack.length) {
+      const [q, r] = stack.pop();
+      NB.forEach(([a, b]) => { const nq = q + a, nr = r + b; if (nq < qa || nq > qb || nr < ra || nr > rb) return;
+        const nk = kOf(nq, nr); if (!walls.has(nk) && !out.has(nk)) { out.add(nk); stack.push([nq, nr]); } });
+    }
+    for (let q = qa; q <= qb; q++) for (let r = ra; r <= rb; r++) { const k = kOf(q, r); if (!walls.has(k) && !out.has(k)) inner.push(k); }
+  });
+  return inner;
+}
+function largestPatch(cells) {
+  const seen = new Set(); let best = 0;
+  cells.forEach(k => {
+    if (seen.has(k)) return;
+    let n = 0; const st = [k]; seen.add(k);
+    while (st.length) { const [q, r] = qrOf(st.pop()); n++;
+      NB.forEach(([a, b]) => { const nk = kOf(q + a, r + b); if (cells.has(nk) && !seen.has(nk)) { seen.add(nk); st.push(nk); } }); }
+    best = Math.max(best, n);
+  });
+  return best;
+}
+
 function recompute() {
   const act = active();
   if (act.length) {
@@ -490,21 +599,45 @@ function recompute() {
     state.latRef = Math.round(sum / n * 2) / 2;
   }
   state.s = state.edge / Math.cos(state.latRef * RAD);
-  const owners = new Map(), disc = new Map();
+  const owners = new Map(), disc = new Map(), visits = new Map(), ownedBy = new Map(), wallsBy = new Map();
+  const ownedSet = p => { if (!ownedBy.has(p)) ownedBy.set(p, new Set()); return ownedBy.get(p); };
+  const give = (k, o, p) => { if (o.rider) ownedSet(o.rider).delete(k); o.rider = p; ownedSet(p).add(k); };
   act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
+  act.forEach(r => { r.newCells = r.captured = r.discovered = r.enclosedGain = 0; });
   act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
-    let nw = 0, cap = 0, mine = 0;
-    if (!disc.has(r.rider)) disc.set(r.rider, new Set());
-    const d = disc.get(r.rider);
+    const p = r.rider, d = dayNum(r.start);
+    if (!disc.has(p)) disc.set(p, new Set());
+    const dset = disc.get(p);
     r.cells.forEach(k => {
-      if (!d.has(k)) { d.add(k); mine++; }
-      const o = owners.get(k);
-      if (!o) { nw++; const [q, rr] = k.split(",").map(Number); owners.set(k, { q, r: rr, rider: r.rider, visits: 1, ride: r, since: r }); }
-      else { o.visits++; if (o.rider !== r.rider) { cap++; o.rider = r.rider; o.since = r; } o.ride = r; }
+      if (!dset.has(k)) { dset.add(k); r.discovered++; }
+      if (!visits.has(k)) visits.set(k, new Map());
+      const vm = visits.get(k);
+      if (!vm.has(p)) vm.set(p, []);
+      const days = vm.get(p); if (days[days.length - 1] !== d) days.push(d);
+      let o = owners.get(k);
+      if (!o) {
+        const [q, rr] = qrOf(k); o = { q, r: rr, rider: null, since: r, first: { rider: p, ride: r }, enclosed: false };
+        owners.set(k, o); give(k, o, p); r.newCells++; return;
+      }
+      if (!o.first) o.first = { rider: p, ride: r };
+      if (o.rider === p) { o.enclosed = false; return; }
+      const mine = countIn(days, d);
+      let others = 0; vm.forEach((ds, who) => { if (who !== p) others = Math.max(others, countIn(ds, d)); });
+      if (o.enclosed || mine > others) { give(k, o, p); o.since = r; o.enclosed = false; r.captured++; }
     });
-    r.newCells = nw; r.captured = cap; r.discovered = mine;
+    if (state.enclose !== "off") {
+      if (!wallsBy.has(p)) wallsBy.set(p, new Set());
+      const zw = wallsBy.get(p), zc = zoneCells(r); zc.forEach(k => zw.add(k));
+      const walls = new Set([...ownedSet(p), ...r.cells, ...zw]);
+      enclosedBy(walls, [...r.cells, ...zc]).forEach(k => {
+        let o = owners.get(k);
+        if (!o) { const [q, rr] = qrOf(k); o = { q, r: rr, rider: null, since: r, first: null, enclosed: true }; owners.set(k, o); give(k, o, p); r.enclosedGain++; }
+        else if (o.rider !== p && state.enclose === "all") { give(k, o, p); o.since = r; o.enclosed = true; r.enclosedGain++; }
+      });
+    }
   });
-  state.owners = owners; state.disc = disc;
+  state.owners = owners; state.disc = disc; state.visits = visits;
+  state.largest = new Map([...ownedBy].map(([p, set]) => [p, largestPatch(set)]));
   if (state.sel && !act.includes(state.sel)) state.sel = null;
 }
 
@@ -570,19 +703,22 @@ const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
 function drawCells() {
   gCells.clearLayers();
   const sel = state.sel, groups = new Map();
-  state.owners.forEach((o, k) => {
-    const dim = !!sel && !(sel.cells && sel.cells.has(k)), key = o.rider + (dim ? "|d" : "");
-    if (!groups.has(key)) groups.set(key, { rider: o.rider, dim, polys: [] });
-    groups.get(key).polys.push(hexLatLngs(o.q, o.r, .97));
-  });
+  const add = (k, q, r, rider, enclosed) => {
+    const dim = !!sel && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "");
+    if (!groups.has(key)) groups.set(key, { rider, dim, enclosed, polys: [] });
+    groups.get(key).polys.push(hexLatLngs(q, r, .97));
+  };
+  if (state.view === "mine") (state.disc.get(state.me) || new Set()).forEach(k => { const [q, r] = qrOf(k); add(k, q, r, state.me, false); });
+  else state.owners.forEach((o, k) => add(k, o.q, o.r, o.rider, o.enclosed));
   groups.forEach(g => {
     const c = colorOf(g.rider);
-    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1.2 : 2.2, opacity: g.dim ? DIM.cellLine : 1, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : .35, interactive: false }).addTo(gCells);
+    L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1.2 : g.enclosed ? 1.4 : 2.2, opacity: g.dim ? DIM.cellLine : g.enclosed ? .8 : 1,
+      dashArray: g.enclosed ? "3 4" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? .24 : .35, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
   gRoutes.clearLayers();
-  const act = active(), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
+  const act = active().filter(r => state.view !== "mine" || r.rider === state.me), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
   ordered.forEach(r => {
     if (!r.segs.length) return;
     const dim = !!state.sel && r !== state.sel;
@@ -619,26 +755,34 @@ function render() {
   state.owners.forEach(o => counts.set(o.rider, (counts.get(o.rider) || 0) + 1));
   act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
   const you = counts.get(state.me) || 0, du = ["du", "ich"].includes(state.me.toLowerCase());
-  $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
-  $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
-  $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1);
   const discOf = n => (state.disc.get(n) || new Set()).size;
-  $("hDisc").textContent = nf(discOf(state.me)); $("hDiscL").textContent = du ? "Entdeckt" : `Entdeckt ${state.me}`;
+  if (state.view === "mine") {
+    const myRides = act.filter(r => r.rider === state.me).length;
+    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`; $("hYou").textContent = nf(discOf(state.me));
+    $("hAreaL").textContent = "km² befahren"; $("hArea").textContent = nf(discOf(state.me) * cellArea, 1);
+    $("hDiscL").textContent = "Fahrten"; $("hDisc").textContent = nf(myRides);
+  } else {
+    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
+    $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
+    $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1);
+    $("hDisc").textContent = nf(discOf(state.me)); $("hDiscL").textContent = du ? "Entdeckt" : `Entdeckt ${state.me}`;
+  }
 
-  const byDisc = state.boardMode === "disc";
-  $("boardHint").textContent = byDisc ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen." : "Felder, die dir gerade gehören.";
-  const board = [...rideCount.keys()].map(n => ({ n, c: byDisc ? discOf(n) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
+  const mode = state.boardMode;
+  $("boardHint").textContent = mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
+    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.";
+  const board = [...rideCount.keys()].map(n => ({ n, c: mode === "disc" ? discOf(n) : mode === "patch" ? (state.largest.get(n) || 0) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
     <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
       <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
       <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
     : `<li class="empty">Noch keine Fahrten.</li>`;
 
-  const list = act.slice().sort((a, b) => b.start - a.start);
+  const list = act.filter(r => state.view !== "mine" || r.rider === state.me).sort((a, b) => b.start - a.start);
   $("rides").innerHTML = list.length ? list.map(r => {
     const st = r.stats, chips = [];
     if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
-    if (st.valid) chips.push(`<span class="chip ok">${nf(r.discovered || 0)} entdeckt · ${nf(r.captured || 0)} abgenommen</span>`);
+    if (st.valid) chips.push(`<span class="chip ok">${nf(r.discovered || 0)} entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</span>`);
     st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
     if (r.id === state.editId) return `<li class="ride sel" data-id="${esc(r.id)}">
       <div class="ride-title"><b>Fahrt bearbeiten</b><small>${df(r.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
@@ -660,20 +804,101 @@ function render() {
   }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
 
   renderMe();
+  renderFights();
   renderCell();
+}
+/* Stand eines Felds heute: Fahrtage der letzten 4 Wochen pro Person, absteigend; Besitz gewinnt Gleichstände. */
+const today = () => dayNum(Date.now());
+const dfDay = d => new Date(d * 864e5).toLocaleDateString("de-DE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+function standing(k) {
+  const o = state.owners.get(k), vm = state.visits.get(k) || new Map(), t = today();
+  const rows = [...vm].map(([p, ds]) => ({ p, n: countIn(ds, t) }));
+  if (o && !rows.some(x => x.p === o.rider)) rows.push({ p: o.rider, n: 0 });
+  if (!rows.some(x => x.p === state.me)) rows.push({ p: state.me, n: 0 });
+  rows.sort((a, b) => b.n - a.n || (o && a.p === o.rider ? -1 : o && b.p === o.rider ? 1 : 0));
+  rows.forEach(x => { x.rank = 1 + rows.filter(y => y.n > x.n).length; });
+  return rows;
+}
+/* Wie viele Fahrten braucht p (inkl. der nächsten), um danach allein ganz oben zu stehen? */
+function need(k, p, rows) {
+  const o = state.owners.get(k);
+  if (!o || (o.enclosed && o.rider !== p)) return 1;
+  if (o.rider === p) return 0;
+  const mine = (rows.find(x => x.p === p) || { n: 0 }).n;
+  const others = Math.max(0, ...rows.filter(x => x.p !== p).map(x => x.n));
+  return Math.max(1, others + 1 - mine);
+}
+const names = list => list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " und " + list[list.length - 1];
+function threats(k, rows) { const o = state.owners.get(k); return rows.filter(x => x.p !== o.rider && x.n > 0 && need(k, x.p, rows) === 1).map(x => x.p); }
+function rankLi(x) {
+  return `<li class="${x.p === state.me ? "me" : ""}"><span>${x.rank}.</span><span class="dot" style="background:${colorVar(x.p)}"></span><span>${esc(x.p)}${x.p === state.me ? " (du)" : ""}</span><span>${x.n}</span></li>`;
 }
 function renderCell() {
   const box = $("cellInfo");
   if (!state.cell) { box.hidden = true; return; }
-  const [q, r] = state.cell, o = state.owners.get(q + "," + r);
-  box.innerHTML = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>` + (o
-    ? `<p>${o.rider === state.me ? `<span class="who" style="color:${colorVar(o.rider)}">Gehört dir</span>` : `Gehört <span class="who" style="color:${colorVar(o.rider)}">${esc(o.rider)}</span>`}</p>
-       <p>Erobert am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
-       <p>${o.visits} ${o.visits === 1 ? "Durchfahrt" : "Durchfahrten"} · zuletzt ${df(o.ride.start)}</p>`
-    : `<p>Hier ist noch niemand gefahren. Das Feld ist frei.</p>`);
-  box.hidden = false;
+  const [q, r] = state.cell, k = kOf(q, r), o = state.owners.get(k);
+  let html = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>`;
+  if (state.view === "mine") {
+    const ds = (state.visits.get(k) || new Map()).get(state.me);
+    html += ds && ds.length
+      ? `<p class="own" style="color:${colorVar(state.me)}">Hier warst du an ${ds.length} ${ds.length === 1 ? "Tag" : "Tagen"}.</p><p class="meta">Zuerst am ${dfDay(ds[0])}${ds.length > 1 ? `, zuletzt am ${dfDay(ds[ds.length - 1])}` : ""}</p>`
+      : `<p>Hier warst du noch nicht.</p>`;
+  } else if (!o) {
+    html += `<p>Hier ist noch niemand gefahren.</p><p class="tip good">Frei: Mit einer Fahrt hier gehört es dir.</p>`;
+  } else {
+    const rows = standing(k), mineOwn = o.rider === state.me;
+    html += `<p class="own" style="color:${colorVar(o.rider)}">${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`}${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
+      <p class="meta">${o.enclosed ? "Umschlossen" : "Erobert"} am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
+      ${o.first ? `<p class="meta">Entdeckt von ${esc(o.first.rider)} am ${df(o.first.ride.start)}</p>` : ""}`;
+    const shown = rows.slice(0, 2), meIdx = rows.findIndex(x => x.p === state.me);
+    let list = shown.map(rankLi).join("");
+    if (meIdx >= 2) {
+      if (meIdx > 2) list += `<li><span class="gap">…</span></li>`;
+      if (meIdx - 1 >= 2) list += rankLi(rows[meIdx - 1]);
+      list += rankLi(rows[meIdx]);
+    }
+    html += `<div class="rank-title">Fahrten in den letzten 4 Wochen</div><ol class="crank">${list}</ol>`;
+    if (mineOwn) {
+      const th = threats(k, rows);
+      if (th.length) html += th.length === 1
+        ? `<p class="tip hot">Achtung: ${esc(th[0])} ist dir auf den Fersen. Noch eine Fahrt, dann gehört das Feld ${esc(th[0])}.</p>`
+        : `<p class="tip hot">Achtung: ${esc(names(th))} sind dir auf den Fersen. Allen reicht eine Fahrt, um dir das Feld abzunehmen.</p>`;
+      else {
+        const others = rows.filter(x => x.p !== state.me && x.n > 0);
+        html += others.length ? `<p class="tip">Sicher: ${esc(others[0].p)} bräuchte noch ${need(k, others[0].p, rows)} Fahrten.</p>` : `<p class="tip">Sicher: Sonst fährt hier gerade niemand.</p>`;
+      }
+    } else {
+      const n = need(k, state.me, rows);
+      html += n === 1 ? `<p class="tip good">${o.enclosed ? "Umschlossen: " : ""}Nur noch 1 Fahrt, dann gehört dir das Feld.</p>`
+        : `<p class="tip">Dir fehlen noch ${n} Fahrten in den nächsten 4 Wochen.</p>`;
+    }
+  }
+  box.innerHTML = html; box.hidden = false;
   $("cellX").onclick = () => { state.cell = null; renderCell(); drawPick(); };
 }
+function renderFights() {
+  const panel = $("fightsPanel");
+  if (state.view === "mine") { panel.hidden = true; return; }
+  panel.hidden = false;
+  const hot = [], close = [];
+  state.owners.forEach((o, k) => {
+    const rows = standing(k);
+    if (o.rider === state.me) { const th = threats(k, rows); if (th.length) hot.push({ k, text: `${names(th)} auf den Fersen` }); }
+    else {
+      const my = (rows.find(x => x.p === state.me) || { n: 0 }).n;
+      if (my > 0 && need(k, state.me, rows) === 1) close.push({ k, text: `gehört ${o.rider}` });
+    }
+  });
+  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 6).map(x => `<li><span>Feld ${x.k.replace(",", " / ")} · ${esc(x.text)}</span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 6 ? `<li><span class="hint">und ${arr.length - 6} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
+  $("fights").className = "fights";
+  $("fights").innerHTML = `<h3>Dir auf den Fersen (${hot.length})</h3>${ul(hot, "Keine deiner Felder ist gerade in Gefahr.")}
+    <h3>Nur noch 1 Fahrt (${close.length})</h3>${ul(close, "Gerade kein Feld, das du mit einer Fahrt holen kannst.")}`;
+}
+$("fights").addEventListener("click", e => {
+  const b = e.target.closest("[data-cell]"); if (!b) return;
+  const [q, r] = qrOf(b.dataset.cell), [cx, cy] = center(q, r), ll = unproj(cx, cy);
+  state.cell = [q, r]; map.setView(ll, Math.max(map.getZoom(), 14)); renderCell(); drawPick();
+});
 function refresh() { recompute(); render(); drawAll(); }
 
 /* ---------- Upload ---------- */
@@ -822,7 +1047,7 @@ document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener(
   state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
 }));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
-function savePrefs() { save(PREFS, { boardMode: state.boardMode, salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
+function savePrefs() { save(PREFS, { view: state.view, enclose: state.enclose, boardMode: state.boardMode, salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
@@ -869,7 +1094,11 @@ if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
 if (prefs.base === "topo") state.base = "topo";
-if (prefs.boardMode === "disc") { state.boardMode = "disc"; $("bmDisc").checked = true; }
+if (["disc", "patch"].includes(prefs.boardMode)) { state.boardMode = prefs.boardMode; $(prefs.boardMode === "disc" ? "bmDisc" : "bmPatch").checked = true; }
+if (["off", "free", "all"].includes(prefs.enclose)) { state.enclose = prefs.enclose; $({ off: "encOff", free: "encFree", all: "encAll" }[prefs.enclose]).checked = true; }
+if (prefs.view === "mine") { state.view = "mine"; $("vMine").checked = true; }
+document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("change", () => { state.enclose = i.value; state.cell = null; savePrefs(); refresh(); }));
+document.querySelectorAll('input[name="view"]').forEach(i => i.addEventListener("change", () => { state.view = i.value; state.sel = null; savePrefs(); render(); drawAll(); }));
 document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
 bases[state.base].addTo(map);
 const stored = load(STORE, []);
