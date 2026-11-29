@@ -10,7 +10,20 @@ const GOOGLE_ICON = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden
 
 function setAcctMsg(text, cls) { const m = $("acctMsg"); m.textContent = text || ""; m.className = "msg" + (cls ? " " + cls : ""); }
 
+/* Fehler aus dem Anmelde-Link (stehen nach der Rückkehr in der Adresse, z. B. #error=access_denied&error_code=otp_expired) */
+function acctLinkError() {
+  const q = new URLSearchParams((location.hash || "").replace(/^#/, "") + "&" + (location.search || "").replace(/^\?/, ""));
+  const code = q.get("error_code") || q.get("error");
+  if (!code) return;
+  const desc = q.get("error_description") || "";
+  const text = /otp_expired|expired/i.test(code + desc) ? "Der Anmelde-Link ist abgelaufen oder wurde schon benutzt. Fordere unten einen neuen an."
+    : /access_denied/i.test(code) ? "Die Anmeldung wurde abgebrochen oder abgelehnt. Bitte versuch es noch einmal."
+    : "Die Anmeldung hat nicht geklappt" + (desc ? ": " + desc.replace(/\+/g, " ") : ".");
+  setAcctMsg(text, "err");
+  try { history.replaceState(null, "", location.pathname); } catch {}
+}
 async function acctInit() {
+  acctLinkError();
   if (!backend) {
     acctStage = "off";
     $("acct").innerHTML = `<p class="hint" style="margin:0">Die Anmeldung ist gerade nicht erreichbar. Die Demo mit Beispielfahrten funktioniert trotzdem.</p>`;
@@ -113,9 +126,9 @@ function acctRender() {
   }
   if (acctStage === "join") {
     box.innerHTML = `
-      <p class="acct-who">Angemeldet als <b>${esc(state.authUser.email || "")}</b></p>
+      <p class="acct-who">✅ Angemeldet als <b>${esc(state.authUser.email || "")}</b></p>
       <form id="acctJoin" class="stack" novalidate>
-        <p class="hint" style="margin:0">Turf Ride ist gerade nur auf Einladung. Gib deinen Einladungscode ein und wähle einen Namen, unter dem dich die anderen sehen.</p>
+        <p class="hint" style="margin:0">Letzter Schritt: Turf Ride ist gerade nur auf Einladung. Gib den Einladungscode ein, den du von einer Person bekommen hast, die schon mitspielt (nicht aus der E-Mail), und wähle einen Namen, unter dem dich die anderen sehen.</p>
         <label class="field"><span>Einladungscode</span><input type="text" id="acctCode" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <label class="field"><span>Anzeigename</span><input type="text" id="acctName" autocomplete="nickname" maxlength="30"></label>
         <button type="submit" class="btn primary full">Beitreten</button>
