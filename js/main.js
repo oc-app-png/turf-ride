@@ -21,9 +21,15 @@ document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("
 document.querySelectorAll('input[name="view"]').forEach(i => i.addEventListener("change", () => { state.view = i.value; state.sel = null; savePrefs(); render(); drawAll(); }));
 document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
 bases[state.base].addTo(map);
-const stored = load(STORE, []);
-state.rides = SAMPLES.map(buildRide);
-(Array.isArray(stored) ? stored : []).forEach(u => {
-  try { state.rides.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", bike: u.bike || "road", imported: u.imported, gain: u.gain, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
-});
+/* Demo-Modus: Beispielfahrten und Fahrten aus diesem Browser */
+function localUploads() {
+  const stored = load(STORE, []), out = [];
+  (Array.isArray(stored) ? stored : []).forEach(u => {
+    try { out.push(buildRide({ id: u.id, name: u.name, rider: u.rider, source: "upload", bike: u.bike || "road", imported: u.imported, gain: u.gain, pts: u.pts.map(a => ({ lat: a[0], lon: a[1], t: a[2], ele: a[3] })) })); } catch {}
+  });
+  return out;
+}
+function loadLocalRides() { state.rides = SAMPLES.map(buildRide).concat(localUploads()); }
+loadLocalRides();
 readColors(); recompute(); render(); drawAll(); fit();
+acctInit();

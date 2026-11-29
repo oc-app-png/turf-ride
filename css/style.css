@@ -172,3 +172,24 @@ details summary::after { content: " +"; color: var(--muted) }
 details[open] summary::after { content: " −" }
 details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: .9rem }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* Konto */
+.acct-who { margin: 0 0 10px; font-size: .92rem }
+.acct-who b { font-weight: 600 }
+.acct form, .acct .stack { display: grid; gap: 8px }
+.acct input[type="email"], .acct input[type="text"] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); width: 100%; min-width: 0 }
+.acct .or { text-align: center; color: var(--muted); font-size: .8rem; margin: 2px 0 }
+.btn.google { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100% }
+.btn.full { width: 100% }
+.btn.danger { color: var(--bad); border-color: var(--bad) }
+.btn.small { padding: 5px 10px; font-size: .84rem }
+.acct details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px }
+.acct details summary { font-family: var(--f-body); font-size: .9rem; font-weight: 600; text-transform: none; letter-spacing: 0 }
+.acct details summary::after { content: "" }
+.acct .inv { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .88rem }
+.acct .inv li { display: flex; justify-content: space-between; gap: 8px; align-items: center }
+.acct .inv code { font-size: .95rem; font-weight: 600; letter-spacing: .03em }
+.acct .inv .used { color: var(--muted); text-decoration: line-through }
+.acct .local { margin-top: 10px; padding: 10px; border: 1px dashed var(--accent); border-radius: 8px; display: grid; gap: 6px; font-size: .88rem }
+.acct .local .row { margin: 0 }
+.live { display: inline-block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ok); border: 1px solid currentColor; border-radius: 99px; padding: 0 7px; margin-left: 6px; vertical-align: 2px }

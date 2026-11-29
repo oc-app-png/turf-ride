@@ -5,10 +5,11 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Stand
 
 - Prototyp ohne Build-Schritt: `index.html` (Seitenaufbau), `css/style.css`, Skripte unter `js/`.
-- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `map` → `ui` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
-  - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `ui.js` Oberfläche und Bedienung · `main.js` Start
+- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `map` → (supabase-js 2.118.0 von jsDelivr) → `backend` → `ui` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
+  - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `backend.js` Server-Zugriff (Supabase, über `window.TR_MOCK_BACKEND` für Tests ersetzbar) · `ui.js` Oberfläche und Bedienung · `account.js` Konto-Kasten, Online-Modus, Einladungen, Übernahme lokaler Fahrten, Konto löschen · `main.js` Start
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
-- Kein Backend, keine Konten: Fahrten und Einstellungen liegen nur im `localStorage` des jeweiligen Browsers.
+- **Zwei Modi:** Ohne Anmeldung läuft die **Demo** wie bisher (Beispielfahrten, Fahrten im `localStorage`, Testmodus). Mit Anmeldung und Einladung läuft der **Online-Modus** mit Supabase: gemeinsame Karte, Fahrten in der Datenbank.
+- Backend: Supabase-Projekt `kmxrxdeqmlgajoscsbzw` (Frankfurt). Öffentlicher Schlüssel steht in `js/backend.js` (darf öffentlich sein). Schema in `supabase/schema.sql`. Nur `js/backend.js` kennt Supabase.
 - Entscheidung des Besitzers: **vorerst Web-Version bleiben** und dort alle Features einbauen. Native App (iOS/Android) erst später.
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
 - **Gendern mit Sternchen** in Oberfläche und Texten: Fahrer*in, Mitspieler*innen, „Neue*r Fahrer*in …“. Wo möglich neutral formulieren („Person“, „die eigenen Felder“).
@@ -51,15 +52,17 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Entschieden, aber noch nicht eingebaut
 
-### Konten (nächster großer Schritt)
-- Backend: **Supabase** (Region Frankfurt). Seite bleibt auf GitHub Pages. Besitzer legt das Projekt an und gibt Projekt-URL und anon key.
-- Anmeldung: **E-Mail-Link und Google**.
-- Mitmachen: **erstmal nur Eingeladene** (z. B. Einladungscode).
-- Feldgröße für alle fest: **500 m** (Auswahl 250 m / 1 km fällt mit Konten weg).
-- Privatzone pro Konto, geheimer Zufallswert beim Konto. Fahrt wird im Browser gekürzt, bevor sie hochgeladen wird.
-- Spiellogik vorerst weiter im Browser (alle Fahrten laden, neu rechnen); bei vielen Nutzer*innen später auf den Server.
-- Bisherige Fahrten aus dem Browser per Knopf ins Konto übernehmen. Testmodus fällt weg.
-- Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum, Konto löschen können.
+### Konten (eingebaut, Besitzer richtet Supabase noch ein)
+- Anmeldung: **E-Mail-Link** (eingebaut) und **Google** (Knopf erscheint automatisch, sobald Google in Supabase aktiviert ist).
+- Mitmachen: **nur mit Einladungscode** (`join_with_invite`). Mitglieder erstellen Codes im Konto-Kasten unter „Freund*innen einladen“.
+- Online-Modus: Feldgröße fest **500 m**, keine Beispielfahrten, kein Testmodus, Fahrer*in ist immer die angemeldete Person. Privatzone ist eine Konto-Einstellung und gilt ab dem nächsten Hochladen. Bearbeiten (Name, Art) und Löschen nur für eigene Fahrten.
+- Hochladen: Fahrt wird im Browser mit dem Zufallswert des Kontos um die Privatzone gekürzt, dann per `upsert` (gleiche Startzeit ersetzt) gespeichert. Gerechnet wird weiter im Browser über alle Fahrten.
+- Umschließen bei Fahrten aus der Datenbank: Lücke einer Runde wird mit einer gedachten Linie zwischen Ende und Anfang der sichtbaren Strecke geschlossen (nur wenn < 3 km).
+- „Fahrten aus diesem Browser übernehmen“: lokale Demo-Fahrten pro Name ins Konto hochladen; schon vorhandene (gleiche Startzeit) werden übersprungen.
+- Konto löschen mit Bestätigung im Kasten (`delete_my_account`).
+- **Achtung E-Mail:** Der eingebaute Mail-Versand von Supabase schickt nur an Mitglieder des Supabase-Teams und nur wenige Mails pro Stunde. Für Freund*innen eigenen SMTP-Dienst einrichten (z. B. Brevo, Resend) oder Google-Anmeldung nutzen.
+- Getestet: abgemeldeter Zustand mit dem echten Server; angemeldete Abläufe mit einem nachgebauten Backend (`window.TR_MOCK_BACKEND`); Zugriffsregeln mit lokalem PostgreSQL.
+- Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum.
 - **Original-GPX wird nicht gespeichert** (Entscheidung des Besitzers). Gespeichert: sichtbare Abschnitte nach der Privatzone mit Zeit, km, hm, Tempo, Datum, Name, Art. Folge: Privatzone nachträglich nur vergrößerbar, Höhenmeter nicht nachberechenbar; Ausweg ist erneutes Hochladen. Gleiche Startzeit = dieselbe Fahrt, die alte Version wird ersetzt (`unique (user_id, started_at)`). Mittelweg (volle Strecke privat, ohne Gesundheitsdaten) später möglich.
 - Schema liegt in `supabase/schema.sql` (Profile, private Einstellungen mit Zufallswert, Einladungen, Fahrten, Zugriffsregeln, `join_with_invite`, `delete_my_account`). Mit lokalem PostgreSQL 16 und nachgebauter Supabase-Anmeldung getestet.
 - Umschließen mit Konten: Die Privatzonen anderer sind unbekannt. Die Lücke einer Runde deshalb für den Ring mit einer gedachten Linie zwischen Ende und Anfang der sichtbaren Strecke schließen (nicht als Feld werten).

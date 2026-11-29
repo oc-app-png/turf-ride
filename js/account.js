@@ -1,0 +1,210 @@
+/* Turf Ride · account.js — Konten: Anmelden (E-Mail-Link, Google), Beitreten mit Einladungscode, Online-Modus
+   mit gemeinsamer Karte, Einladungen, lokale Fahrten übernehmen, Konto löschen.
+   Ohne Anmeldung läuft die Demo mit Beispielfahrten und Fahrten aus diesem Browser weiter.
+   Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich,
+   die Reihenfolge der <script>-Tags in index.html ist wichtig. */
+"use strict";
+
+let acctSeq = 0, acctStage = "loading", acctDeleteAsk = false, acctInvites = null;
+const GOOGLE_ICON = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+function setAcctMsg(text, cls) { const m = $("acctMsg"); m.textContent = text || ""; m.className = "msg" + (cls ? " " + cls : ""); }
+
+async function acctInit() {
+  if (!backend) {
+    acctStage = "off";
+    $("acct").innerHTML = `<p class="hint" style="margin:0">Die Anmeldung ist gerade nicht erreichbar. Die Demo mit Beispielfahrten funktioniert trotzdem.</p>`;
+    return;
+  }
+  state.providers = await backend.providers();
+  backend.onChange(u => acctOnUser(u));
+  acctOnUser(await backend.session());
+}
+
+async function acctOnUser(u) {
+  if (!u) {
+    acctSeq++; state.authUser = null;
+    if (state.online) goLocal();
+    acctStage = "out"; acctRender(); return;
+  }
+  if (state.authUser && state.authUser.id === u.id && acctStage !== "out") return; // z. B. nur Token erneuert
+  const seq = ++acctSeq;
+  state.authUser = u; acctStage = "loading"; acctRender();
+  try {
+    const prof = await backend.profile(u.id);
+    if (seq !== acctSeq) return;
+    if (!prof) { acctStage = "join"; acctRender(); return; }
+    const st = await backend.settings(u.id);
+    if (seq !== acctSeq) return;
+    state.account = { id: u.id, email: u.email, name: prof.display_name, salt: st.salt, privacy: st.privacy_m };
+    await goOnline();
+  } catch (e) {
+    if (seq !== acctSeq) return;
+    acctStage = "join"; acctRender(); setAcctMsg(e.message, "err");
+  }
+}
+
+/* ---------- Online- und Demo-Modus ---------- */
+async function goOnline() {
+  if (!state.online) state.localSaved = { me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples };
+  state.online = true; state.me = state.account.name; state.edge = 500; state.showSamples = false;
+  state.sel = null; state.cell = null; state.editId = null; acctDeleteAsk = false; acctInvites = null;
+  if (typeof closePending === "function" && pending.length) closePending();
+  applyModeUI();
+  acctStage = "member"; acctRender();
+  await reloadOnline(true);
+}
+async function reloadOnline(fitAfter) {
+  try {
+    const { profiles, rides } = await backend.loadAll();
+    const nameOf = new Map(profiles.map(p => [p.id, p.display_name]));
+    state.rides = rides.map(r => buildCloudRide(r, nameOf.get(r.user_id) || "Unbekannt"));
+    if (state.sel && !state.rides.includes(state.sel)) state.sel = null;
+    refresh();
+    if (fitAfter) { const mine = state.rides.filter(r => r.rider === state.me); fit(mine.length ? mine : undefined); }
+  } catch (e) { setAcctMsg("Fahrten konnten nicht geladen werden: " + e.message, "err"); }
+  acctRender();
+}
+function goLocal() {
+  const l = state.localSaved || {};
+  state.online = false; state.account = null;
+  state.me = l.me || "Du"; state.edge = l.edge || 500; state.privacy = l.privacy == null ? 500 : l.privacy; state.showSamples = l.showSamples !== false;
+  state.sel = null; state.cell = null; state.editId = null;
+  if (pending.length) closePending();
+  loadLocalRides(); applyModeUI(); refresh(); fit();
+}
+/* Was im Online-Modus anders aussieht */
+function applyModeUI() {
+  const on = state.online;
+  $("testPanel").hidden = on; $("edgeBox").hidden = on; $("samplesBox").hidden = on;
+  $("e" + state.edge).checked = true; $("samples").checked = state.showSamples;
+  const pv = on ? state.account.privacy : state.privacy; $("priv" + pv).checked = true;
+  $("privHint").textContent = on
+    ? "Gilt für deine Fahrten ab dem nächsten Hochladen. Schon hochgeladene Fahrten bleiben, wie sie sind, weil die Originale nicht gespeichert werden."
+    : "Rund um Start und Ziel wird die Strecke nicht gezeigt und zählt nicht als Feld. So bleibt geheim, wo du wohnst.";
+  $("uploadHint").textContent = on
+    ? "Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Hochgeladen wird nur die Strecke ohne Start und Ziel, die Originaldatei bleibt auf deinem Gerät."
+    : "Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.";
+}
+
+/* ---------- Konto-Kasten ---------- */
+function acctRender() {
+  const box = $("acct");
+  if (acctStage === "off") return;
+  if (acctStage === "loading") { box.innerHTML = `<p class="hint" style="margin:0">Einen Moment …</p>`; return; }
+  if (acctStage === "out") {
+    box.innerHTML = `
+      <p class="hint" style="margin:0 0 10px">Melde dich an, um mit deinen Freund*innen auf einer gemeinsamen Karte zu spielen. Ohne Anmeldung siehst du die Demo.</p>
+      <form id="acctMail" class="stack" novalidate>
+        <label class="field"><span>E-Mail-Adresse</span><input type="email" id="acctEmail" autocomplete="email" placeholder="name@beispiel.de" required></label>
+        <button type="submit" class="btn primary full">Anmelde-Link schicken</button>
+      </form>
+      ${state.providers.google ? `<p class="or">oder</p><button type="button" class="btn google" id="acctGoogle">${GOOGLE_ICON}Mit Google anmelden</button>` : ""}`;
+    $("acctMail").addEventListener("submit", async e => {
+      e.preventDefault();
+      const email = $("acctEmail").value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setAcctMsg("Bitte gib eine gültige E-Mail-Adresse ein.", "err"); $("acctEmail").focus(); return; }
+      setAcctMsg("Wird gesendet …");
+      try { await backend.signInEmail(email); setAcctMsg(`Wir haben dir einen Anmelde-Link an ${email} geschickt. Öffne ihn auf diesem Gerät.`, "good"); }
+      catch (err) { setAcctMsg(err.message, "err"); }
+    });
+    if ($("acctGoogle")) $("acctGoogle").onclick = async () => { try { await backend.signInGoogle(); } catch (err) { setAcctMsg(err.message, "err"); } };
+    return;
+  }
+  if (acctStage === "join") {
+    box.innerHTML = `
+      <p class="acct-who">Angemeldet als <b>${esc(state.authUser.email || "")}</b></p>
+      <form id="acctJoin" class="stack" novalidate>
+        <p class="hint" style="margin:0">Turf Ride ist gerade nur auf Einladung. Gib deinen Einladungscode ein und wähle einen Namen, unter dem dich die anderen sehen.</p>
+        <label class="field"><span>Einladungscode</span><input type="text" id="acctCode" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label class="field"><span>Anzeigename</span><input type="text" id="acctName" autocomplete="nickname" maxlength="30"></label>
+        <button type="submit" class="btn primary full">Beitreten</button>
+      </form>
+      <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="acctOut">Abmelden</button></div>`;
+    $("acctJoin").addEventListener("submit", async e => {
+      e.preventDefault();
+      const code = $("acctCode").value.trim(), name = $("acctName").value.trim();
+      if (!code) { setAcctMsg("Bitte gib deinen Einladungscode ein.", "err"); $("acctCode").focus(); return; }
+      if (name.length < 2 || name.length > 30) { setAcctMsg("Der Anzeigename muss 2 bis 30 Zeichen lang sein.", "err"); $("acctName").focus(); return; }
+      setAcctMsg("Einen Moment …");
+      try { await backend.join(code, name); setAcctMsg(`Willkommen bei Turf Ride, ${name}!`, "good"); state.authUser = null; acctOnUser(await backend.session()); }
+      catch (err) { setAcctMsg(err.message, "err"); }
+    });
+    $("acctOut").onclick = acctSignOut;
+    return;
+  }
+  // Mitglied
+  const a = state.account, localRiders = acctLocalRiders();
+  box.innerHTML = `
+    <p class="acct-who">Angemeldet als <b>${esc(a.name)}</b><span class="live">Live</span><br><span class="hint">${esc(a.email || "")}</span></p>
+    <div class="actions"><button type="button" class="btn small" id="acctReload">Aktualisieren</button><button type="button" class="btn small" id="acctOut">Abmelden</button></div>
+    ${localRiders.length ? `<div class="local"><b>Fahrten aus diesem Browser übernehmen</b>
+      <span class="hint" style="margin:0">Aus der Demo gespeichert. Sie werden um die Privatzone gekürzt und unter deinem Namen hochgeladen.</span>
+      ${localRiders.map(([n, c]) => `<div class="row"><button type="button" class="btn small" data-import="${esc(n)}">${c} ${c === 1 ? "Fahrt" : "Fahrten"} von „${esc(n)}“ übernehmen</button></div>`).join("")}</div>` : ""}
+    <details id="acctInv"${acctInvites ? " open" : ""}><summary>Freund*innen einladen</summary>
+      <p class="hint">Jeder Code funktioniert einmal. Schick ihn zusammen mit dem Link zu Turf Ride.</p>
+      <button type="button" class="btn small primary" id="acctNewInv">Neuen Einladungscode erstellen</button>
+      ${acctInvites ? (acctInvites.length ? `<ul class="inv">${acctInvites.map(i => `<li><code class="${i.used_by ? "used" : ""}">${esc(i.code)}</code>${i.used_by ? `<span class="hint">benutzt</span>` : `<button type="button" class="btn small" data-copy="${esc(i.code)}">Kopieren</button>`}</li>`).join("")}</ul>` : `<p class="hint">Noch keine Codes erstellt.</p>`) : ""}
+    </details>
+    <details${acctDeleteAsk ? " open" : ""}><summary>Konto löschen</summary>
+      ${acctDeleteAsk
+        ? `<p class="hint" style="color:var(--bad)">Wirklich löschen? Dein Profil und alle ${state.rides.filter(r => r.rider === a.name).length} Fahrten werden sofort und endgültig entfernt.</p>
+           <div class="actions"><button type="button" class="btn small danger" id="acctDelYes">Ja, endgültig löschen</button><button type="button" class="btn small" id="acctDelNo">Abbrechen</button></div>`
+        : `<p class="hint">Löscht dein Profil und alle deine Fahrten. Deine Felder werden danach neu verteilt.</p><button type="button" class="btn small danger" id="acctDel">Konto löschen …</button>`}
+    </details>`;
+  $("acctOut").onclick = acctSignOut;
+  $("acctReload").onclick = async () => { setAcctMsg("Wird aktualisiert …"); await reloadOnline(false); setAcctMsg("Aktuell.", "good"); };
+  $("acctNewInv").onclick = async () => {
+    try { const code = await backend.createInvite(a.id); acctInvites = await backend.myInvites(a.id); acctRender(); setAcctMsg(`Neuer Code: ${code}`, "good"); }
+    catch (err) { setAcctMsg(err.message, "err"); }
+  };
+  $("acctInv").addEventListener("toggle", async e => {
+    if (e.target.open && !acctInvites) { try { acctInvites = await backend.myInvites(a.id); acctRender(); } catch (err) { setAcctMsg(err.message, "err"); } }
+  });
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => {
+    const code = b.dataset.copy;
+    const done = () => { b.textContent = "Kopiert"; setTimeout(() => { b.textContent = "Kopieren"; }, 1500); };
+    try { navigator.clipboard.writeText(code).then(done, () => setAcctMsg(`Code zum Kopieren: ${code}`)); } catch { setAcctMsg(`Code zum Kopieren: ${code}`); }
+  });
+  box.querySelectorAll("[data-import]").forEach(b => b.onclick = () => acctImport(b.dataset.import));
+  if ($("acctDel")) $("acctDel").onclick = () => { acctDeleteAsk = true; acctRender(); };
+  if ($("acctDelNo")) $("acctDelNo").onclick = () => { acctDeleteAsk = false; acctRender(); };
+  if ($("acctDelYes")) $("acctDelYes").onclick = async () => {
+    setAcctMsg("Wird gelöscht …");
+    try { await backend.deleteAccount(); acctDeleteAsk = false; setAcctMsg("Dein Konto und alle deine Fahrten wurden gelöscht.", "good"); }
+    catch (err) { setAcctMsg(err.message, "err"); }
+  };
+}
+async function acctSignOut() { setAcctMsg(""); await backend.signOut(); acctOnUser(null); }
+
+/* ---------- Hochladen in die Datenbank ---------- */
+async function uploadRidesOnline(rides) {
+  let ok = 0; const errors = [], failed = new Set();
+  for (const r of rides) {
+    r.rider = state.me; r.privKey = null; applyPrivacy(r);
+    try { await backend.upsertRide(rowFromRide(r)); ok++; } catch (e) { errors.push(`„${r.name}“: ${e.message}`); failed.add(r.id); }
+  }
+  return { ok, errors, failed };
+}
+function acctLocalRiders() {
+  const stored = load(STORE, []), count = new Map();
+  (Array.isArray(stored) ? stored : []).forEach(u => count.set(u.rider, (count.get(u.rider) || 0) + 1));
+  return [...count];
+}
+async function acctImport(rider) {
+  const all = localUploads().filter(r => r.rider === rider);
+  // Fahrten, die schon im Konto sind (gleiche Startzeit), nicht überschreiben
+  const have = state.rides.filter(r => r.rider === state.me).map(r => r.start);
+  const rides = all.filter(r => !have.some(t => Math.abs(t - r.start) < 1000)), skipped = all.filter(r => !rides.includes(r));
+  if (skipped.length) { const ids = new Set(skipped.map(r => r.id)), st = load(STORE, []); save(STORE, (Array.isArray(st) ? st : []).filter(u => !ids.has(u.id))); }
+  if (!rides.length) { acctRender(); setAcctMsg(skipped.length === 1 ? "Diese Fahrt ist schon in deinem Konto." : "Diese Fahrten sind schon in deinem Konto.", "good"); return; }
+  setAcctMsg(`${rides.length} ${rides.length === 1 ? "Fahrt wird" : "Fahrten werden"} übernommen …`);
+  const { ok, errors, failed } = await uploadRidesOnline(rides);
+  if (ok) {
+    // Übernommene Fahrten aus dem Browser entfernen, damit sie nicht doppelt angeboten werden
+    const done = new Set(rides.filter(r => !failed.has(r.id)).map(r => r.id)), stored = load(STORE, []);
+    save(STORE, (Array.isArray(stored) ? stored : []).filter(u => !done.has(u.id)));
+  }
+  await reloadOnline(false);
+  setAcctMsg(`${ok} von ${rides.length} übernommen.` + (skipped.length ? ` ${skipped.length} ${skipped.length === 1 ? "war" : "waren"} schon im Konto.` : "") + (errors.length ? " " + errors.join(" ") : ""), errors.length ? "err" : "good");
+}

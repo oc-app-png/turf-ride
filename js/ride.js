@@ -96,24 +96,31 @@ function buildRide(raw) {
    (und der Radius um 150 m größer), damit man den Startpunkt nicht aus der Mitte der Lücke ablesen kann.
    Die ersten und letzten <Privatzone> Meter Luftlinie sind so immer verborgen. */
 function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+/* Online gilt für die eigenen Fahrten die Privatzone und der geheime Zufallswert des Kontos. */
+function privacyFor(r) {
+  if (state.online && state.account && r.rider === state.me) return { m: state.account.privacy, seed: state.account.salt };
+  return { m: state.privacy, seed: state.salt + "|" + r.rider };
+}
 function applyPrivacy(r) {
-  if (r.privKey === state.privacy) return;
-  r.privKey = state.privacy; r.cells = null;
-  const p = r.pts, n = p.length, segs = [], runs = [];
+  if (r.source === "cloud") return;   // schon beim Hochladen gekürzt
+  const ps = privacyFor(r), key = ps.m + "|" + ps.seed;
+  if (r.privKey === key) return;
+  r.privKey = key; r.cells = null;
+  const p = r.pts, n = p.length, segs = [], runs = [], segT = [];
   let zones = [], R = 0;
-  if (state.privacy > 0) {
-    const rand = rng(hashStr(state.salt + "|" + r.rider)); R = state.privacy + 150;
+  if (ps.m > 0) {
+    const rand = rng(hashStr(ps.seed)); R = ps.m + 150;
     zones = [p[0], p[n - 1]].map(q => { const a = rand() * Math.PI * 2, d = rand() * 150;
       return { lat: q.lat + d * Math.sin(a) / 111320, lon: q.lon + d * Math.cos(a) / (111320 * Math.cos(q.lat * RAD)) }; });
   }
-  let seg = null, run = null;
+  let seg = null, run = null, st = null;
   for (let i = 0; i < n; i++) {
     const vis = zones.every(z => hav(z.lat, z.lon, p[i].lat, p[i].lon) > R);
     if (!vis) { seg = null; continue; }
-    if (!seg) { seg = []; run = []; segs.push(seg); runs.push(run); }
-    seg.push([p[i].lat, p[i].lon]); run.push(r.xy[2 * i], r.xy[2 * i + 1]);
+    if (!seg) { seg = []; run = []; st = []; segs.push(seg); runs.push(run); segT.push(st); }
+    seg.push([p[i].lat, p[i].lon]); run.push(r.xy[2 * i], r.xy[2 * i + 1]); st.push([p[i].lat, p[i].lon, p[i].t]);
   }
-  r.segs = segs; r.runs = runs; r.zones = zones; r.zoneR = R;
+  r.segs = segs; r.runs = runs; r.segT = segT; r.zones = zones; r.zoneR = R;
 }
 function cellsOf(ride) {
   const set = new Set(), step = state.s * 0.35;
@@ -127,4 +134,37 @@ function cellsOf(ride) {
     }
   });
   return set;
+}
+
+/* Fahrt aus der Datenbank: Sie ist schon um die Privatzone gekürzt, Werte und Tempo-Prüfung kommen vom Hochladen. */
+function buildCloudRide(row, rider) {
+  const track = Array.isArray(row.track) ? row.track.filter(sg => Array.isArray(sg) && sg.length) : [];
+  const pts = [];
+  track.forEach(sg => sg.forEach(a => pts.push({ lat: a[0], lon: a[1], t: a[2] == null ? null : a[2], ele: null })));
+  const xy = new Float64Array(pts.length * 2);
+  let s = 90, w = 180, nn = -90, e = -180;
+  pts.forEach((q, i) => { const [x, y] = proj(q.lat, q.lon); xy[2 * i] = x; xy[2 * i + 1] = y;
+    s = Math.min(s, q.lat); nn = Math.max(nn, q.lat); w = Math.min(w, q.lon); e = Math.max(e, q.lon); });
+  const runs = track.map(sg => { const out = []; sg.forEach(a => out.push(...proj(a[0], a[1]))); return out; });
+  const flags = (Array.isArray(row.flags) ? row.flags : []).slice();
+  if (row.bike === "ebike") flags.unshift({ bad: true, text: "E-Bike zählt nicht für Felder" });
+  return {
+    id: row.id, userId: row.user_id, name: row.name, rider, bike: row.bike, source: "cloud", pts, xy,
+    bounds: pts.length ? L.latLngBounds([s, w], [nn, e]) : null,
+    start: Date.parse(row.started_at),
+    stats: { km: row.km, gain: row.gain_m, moving: row.moving_s || 0, avg: row.avg_kmh || 0, hasTime: row.has_time, flags, valid: !flags.some(f => f.bad) },
+    segs: track.map(sg => sg.map(a => [a[0], a[1]])), runs, zones: [], zoneR: 0, privKey: "cloud", cells: null, cellsS: 0
+  };
+}
+/* Datensatz für die Datenbank: nur die sichtbaren Abschnitte, gerundet. */
+function rowFromRide(r) {
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  return {
+    user_id: state.account.id, name: String(r.name).slice(0, 120), bike: r.bike || "road",
+    started_at: new Date(r.start).toISOString(),
+    km: Math.round(r.stats.km * 1000) / 1000, gain_m: Math.round(r.stats.gain), moving_s: Math.round(r.stats.moving || 0),
+    avg_kmh: Math.round((r.stats.avg || 0) * 10) / 10, has_time: !!r.stats.hasTime,
+    flags: r.stats.flags.filter(f => !/E-Bike/.test(f.text)),
+    track: (r.segT || []).map(sg => sg.map(([la, lo, t]) => [r6(la), r6(lo), t == null ? null : t]))
+  };
 }

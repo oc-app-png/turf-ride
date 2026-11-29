@@ -15,6 +15,16 @@ const countIn = (days, to) => { let n = 0; for (let i = days.length - 1; i >= 0 
 /* Zellen, die die Privatzonen einer Fahrt abdecken: zählen nie, schließen aber beim Umschließen die Lücke am Start/Ziel. */
 function zoneCells(r) {
   const out = [];
+  if (r.source === "cloud") {
+    // Privatzonen anderer sind unbekannt: Lücke einer Runde mit einer gedachten Linie zwischen Ende und Anfang schließen.
+    if (!r.runs.length) return out;
+    const a = r.runs[r.runs.length - 1], b = r.runs[0];
+    const ax = a[a.length - 2], ay = a[a.length - 1], bx = b[0], by = b[1], L0 = Math.hypot(bx - ax, by - ay);
+    if (L0 * Math.cos(state.latRef * RAD) > 3000) return out;
+    const m = Math.max(1, Math.ceil(L0 / (state.s * 0.35)));
+    for (let k = 0; k <= m; k++) out.push(keyOf(ax + (bx - ax) * k / m, ay + (by - ay) * k / m));
+    return out;
+  }
   if (!r.zones || !r.zones.length) return out;
   const f = 1 / Math.cos(state.latRef * RAD), Rm = r.zoneR * f + state.s;
   r.zones.forEach(z => {

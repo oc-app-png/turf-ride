@@ -8,7 +8,7 @@ function render() {
   const act = active(), counts = new Map(), rideCount = new Map(), cellArea = 1.5 * SQ3 * state.edge ** 2 / 1e6;
   state.owners.forEach(o => counts.set(o.rider, (counts.get(o.rider) || 0) + 1));
   act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
-  const you = counts.get(state.me) || 0, du = ["du", "ich"].includes(state.me.toLowerCase());
+  const you = counts.get(state.me) || 0, du = state.online || ["du", "ich"].includes(state.me.toLowerCase());
   const discOf = n => (state.disc.get(n) || new Set()).size;
   if (state.view === "mine") {
     const myRides = act.filter(r => r.rider === state.me).length;
@@ -43,7 +43,7 @@ function render() {
       <div class="editor">
         <label class="field"><span>Name der Fahrt</span><input type="text" id="eName" value="${esc(r.name)}" autocomplete="off"></label>
         <label class="field"><span>Art der Fahrt</span><select id="eBike">${Object.entries(BIKES).map(([k, v]) => `<option value="${k}"${k === (r.bike || "road") ? " selected" : ""}>${v}</option>`).join("")}</select></label>
-        <div class="field"><span id="eRiderL">Fahrer*in</span>${riderPicker("eRider", r.rider)}</div>
+        ${r.source === "cloud" ? "" : `<div class="field"><span id="eRiderL">Fahrer*in</span>${riderPicker("eRider", r.rider)}</div>`}
         <div class="actions"><button type="button" class="btn primary" data-act="save">Speichern</button><button type="button" class="btn" data-act="cancel">Abbrechen</button></div>
       </div>
     </li>`;
@@ -53,7 +53,7 @@ function render() {
         <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)} · ${BIKES[r.bike || "road"]}</small></span>
       </button>
       <div class="nums"><span><b>${nf(st.km, 1)}</b> km</span><span><b>${nf(st.gain)}</b> hm</span>${st.hasTime ? `<span>Ø <b>${nf(st.avg, 1)}</b> km/h</span>` : ""}<span><b>${nf(r.cells ? r.cells.size : 0)}</b> Felder</span></div>
-      <div class="chips">${chips.join("")}${r.source === "upload" ? `<span class="links"><button type="button" class="del edit-btn" data-act="edit">Bearbeiten</button><button type="button" class="del" data-act="del">Löschen</button></span>` : ""}</div>
+      <div class="chips">${chips.join("")}${r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id) ? `<span class="links"><button type="button" class="del edit-btn" data-act="edit">Bearbeiten</button><button type="button" class="del" data-act="del">Löschen</button></span>` : ""}</div>
     </li>`;
   }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
 
@@ -219,7 +219,7 @@ function showPending() {
       <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
       <p class="note${g.known ? "" : " warn"}">${note}</p>
       <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
-      <div class="field"><span id="pRiderL${i}">Fahrer*in</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>
+      ${state.online ? `<p class="note">Wird unter deinem Namen <b>${esc(state.me)}</b> hochgeladen, ohne Start und Ziel.</p>` : `<div class="field"><span id="pRiderL${i}">Fahrer*in</span>${riderPicker("pRider" + i, pr.raw.rider)}</div>`}
     </div>`;
   }).join("") + `<div class="actions"><button type="button" class="btn primary" id="pOk">${n === 1 ? "Fahrt hochladen" : `${n} Fahrten hochladen`}</button><button type="button" class="btn" id="pCancel">Abbrechen</button></div>`;
   $("uploadArea").hidden = true; $("pending").hidden = false;
@@ -232,7 +232,7 @@ function showPending() {
   gPreview.clearLayers();
   pending.forEach(pr => L.polyline(pr.raw.pts.map(q => [q.lat, q.lon]), { color: "#111820", weight: 3, dashArray: "6 6", opacity: .85, interactive: false }).addTo(gPreview));
   fit(pending.map(pr => pr.preview));
-  pending.forEach((_, i) => $("pRider" + i).setAttribute("aria-labelledby", "pRiderL" + i));
+  pending.forEach((_, i) => { if ($("pRider" + i)) $("pRider" + i).setAttribute("aria-labelledby", "pRiderL" + i); });
   $("pBike0").focus();
 }
 function closePending() {
@@ -242,6 +242,7 @@ function closePending() {
 function confirmPending() {
   const missing = [...$("pending").querySelectorAll(".p-bike")].find(sel => !sel.value);
   if (missing) { missing.classList.add("need"); missing.focus(); setMsg("Bitte wähle die Art der Fahrt aus.", "err"); return; }
+  if (state.online) { confirmPendingOnline(); return; }
   const noName = pending.findIndex((_, i) => !pickedRider("pRider" + i));
   if (noName >= 0) { $("pRider" + noName + "New").focus(); setMsg("Bitte gib einen Namen für die neue Person ein.", "err"); return; }
   setMsg("");
@@ -263,6 +264,20 @@ function confirmPending() {
 }
 
 /* ---------- Ereignisse ---------- */
+async function confirmPendingOnline() {
+  const rides = pending.map((pr, i) => buildRide(Object.assign({}, pr.raw, { rider: state.me, bike: $("pBike" + i).value || "road" })));
+  $("pOk").disabled = true; setMsg(rides.length === 1 ? "Wird hochgeladen …" : `${rides.length} Fahrten werden hochgeladen …`);
+  const { ok, errors } = await uploadRidesOnline(rides);
+  closePending();
+  await reloadOnline(false);
+  const mine = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
+  fit(mine);
+  const one = mine[mine.length - 1];
+  const okText = ok === 1 && one
+    ? (one.stats.valid ? `„${one.name}“ gespeichert: ${nf(one.discovered || 0)} Felder neu entdeckt, ${nf(one.captured || 0)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
+    : `${ok} von ${rides.length} Fahrten gespeichert.`;
+  setMsg(ok ? okText + (errors.length ? " " + errors.join(" ") : "") : errors.join(" "), errors.length ? "err" : "good");
+}
 function setMe(v) {
   v = (v || "").trim() || "Du";
   if (v === state.me) { render(); return; }
@@ -280,7 +295,13 @@ document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(
 document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
   state.edge = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
 }));
-document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener("change", () => {
+document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener("change", async () => {
+  if (state.online) {
+    const before = state.account.privacy;
+    try { await backend.setPrivacy(state.account.id, +i.value); state.account.privacy = +i.value; setMsg(`Privatzone ${+i.value ? i.value + " m" : "aus"}: gilt ab deiner nächsten Fahrt.`, "good"); }
+    catch (err) { $("priv" + before).checked = true; setMsg(err.message, "err"); }
+    return;
+  }
   state.privacy = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
 }));
 $("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; state.sel = null; savePrefs(); refresh(); fit(); });
@@ -297,6 +318,16 @@ $("rides").addEventListener("click", e => {
     const el = $("eBike"); if (el) el.focus();
   } else if (btn.dataset.act === "cancel") {
     state.editId = null; render();
+  } else if (btn.dataset.act === "save" && ride.source === "cloud") {
+    const name = ($("eName").value || "").trim() || ride.name, bike = $("eBike").value || "road";
+    state.editId = null;
+    if (name === ride.name && bike === ride.bike) { render(); setMsg("Nichts geändert."); return; }
+    setMsg("Wird gespeichert …");
+    backend.updateRide(ride.id, { name: name.slice(0, 120), bike })
+      .then(() => reloadOnline(false)).then(() => setMsg(`„${name}“ gespeichert: ${BIKES[bike]}.`, "good"), err => setMsg(err.message, "err"));
+  } else if (btn.dataset.act === "del" && ride.source === "cloud") {
+    state.editId = null; setMsg("Wird gelöscht …");
+    backend.deleteRide(ride.id).then(() => reloadOnline(false)).then(() => setMsg(`„${ride.name}“ gelöscht.`), err => setMsg(err.message, "err"));
   } else if (btn.dataset.act === "save") {
     const name = ($("eName").value || "").trim() || ride.name;
     const rider = pickedRider("eRider");

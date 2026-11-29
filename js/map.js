@@ -104,7 +104,7 @@ map.on("click", e => {
   renderCell(); drawPick();
 });
 function fit(list) {
-  list = list && list.length ? list : active();
+  list = (list && list.length ? list : active()).filter(r => r.bounds);
   if (!list.length) return;
   const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
   list.forEach(r => b.extend(r.bounds));

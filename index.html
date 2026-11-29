@@ -35,6 +35,12 @@
   </section>
 
   <aside>
+    <section class="panel acct" id="acctPanel">
+      <h2>Konto</h2>
+      <div id="acct"><p class="hint" style="margin:0">Einen Moment …</p></div>
+      <p class="msg" id="acctMsg" role="status"></p>
+    </section>
+
     <section class="panel">
       <h2>Fahrt hochladen</h2>
       <div id="uploadArea">
@@ -46,11 +52,12 @@
       </div>
       <div id="pending" hidden></div>
       <p class="msg" id="msg" role="status"></p>
-      <p class="hint">Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.</p>
+      <p class="hint" id="uploadHint">Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.</p>
     </section>
 
     <section class="panel">
       <h2>Spielfeld</h2>
+      <div id="edgeBox">
       <div class="row" style="margin-top:0">
         <span class="seg" role="radiogroup" aria-label="Feldgröße">
           <input type="radio" name="edge" id="e250" value="250"><label for="e250">250 m</label>
@@ -59,6 +66,7 @@
         </span>
       </div>
       <p class="hint">Kantenlänge der Sechsecke. Fürs Rennrad sind 500 m ein guter Start. Kartenstil wechselst du oben rechts in der Karte.</p>
+      </div>
       <div class="row">
         <span class="row-lbl" id="privLbl">Start und Ziel verbergen</span>
         <span class="seg" role="radiogroup" aria-labelledby="privLbl">
@@ -67,7 +75,7 @@
           <input type="radio" name="priv" id="priv1000" value="1000"><label for="priv1000">1 km</label>
         </span>
       </div>
-      <p class="hint">Rund um Start und Ziel wird die Strecke nicht gezeigt und zählt nicht als Feld. So bleibt geheim, wo du wohnst.</p>
+      <p class="hint" id="privHint">Rund um Start und Ziel wird die Strecke nicht gezeigt und zählt nicht als Feld. So bleibt geheim, wo du wohnst.</p>
       <div class="row">
         <span class="row-lbl" id="encLbl">Umschließen</span>
         <span class="seg" role="radiogroup" aria-labelledby="encLbl">
@@ -77,10 +85,12 @@
         </span>
       </div>
       <p class="hint">Felder, die ganz von deinen Feldern umringt sind, gehören auch dir (gestrichelt). Wer dort durchfährt, übernimmt sie sofort. Bei „Auch fremde“ werden auch Felder anderer im Inneren übernommen.</p>
+      <div id="samplesBox">
       <div class="row">
         <label class="check"><input type="checkbox" id="samples" checked> Beispielfahrten anzeigen</label>
       </div>
       <p class="hint">Die Beispielfahrten sind ausgedacht und folgen keinen echten Straßen.</p>
+      </div>
     </section>
 
     <section class="panel">
@@ -101,7 +111,7 @@
       <div id="fights"></div>
     </section>
 
-    <section class="panel testmode">
+    <section class="panel testmode" id="testPanel">
       <h2>Testmodus: Mitspieler*innen</h2>
       <p class="hint tm-intro">Solange es keine Konten gibt, spielst du hier mehrere Fahrer*innen auf einem Gerät nach. Wer ausgewählt ist, gilt als „du“: Oben stehen die eigenen Felder, und neue Fahrten sind dafür vorausgewählt.</p>
       <div class="field"><span id="meLbl">Du spielst gerade als</span><div id="mePick"></div></div>
@@ -139,7 +149,10 @@
 <script src="js/ride.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/map.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="js/backend.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/account.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
