@@ -60,7 +60,10 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Spiellogik vorerst weiter im Browser (alle Fahrten laden, neu rechnen); bei vielen Nutzer*innen später auf den Server.
 - Bisherige Fahrten aus dem Browser per Knopf ins Konto übernehmen. Testmodus fällt weg.
 - Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum, Konto löschen können.
-- Offen: Original-GPX speichern ja/nein (Empfehlung: nein).
+- **Original-GPX wird nicht gespeichert** (Entscheidung des Besitzers). Gespeichert: sichtbare Abschnitte nach der Privatzone mit Zeit, km, hm, Tempo, Datum, Name, Art. Folge: Privatzone nachträglich nur vergrößerbar, Höhenmeter nicht nachberechenbar; Ausweg ist erneutes Hochladen. Gleiche Startzeit = dieselbe Fahrt, die alte Version wird ersetzt (`unique (user_id, started_at)`). Mittelweg (volle Strecke privat, ohne Gesundheitsdaten) später möglich.
+- Schema liegt in `supabase/schema.sql` (Profile, private Einstellungen mit Zufallswert, Einladungen, Fahrten, Zugriffsregeln, `join_with_invite`, `delete_my_account`). Mit lokalem PostgreSQL 16 und nachgebauter Supabase-Anmeldung getestet.
+- Umschließen mit Konten: Die Privatzonen anderer sind unbekannt. Die Lücke einer Runde deshalb für den Ring mit einer gedachten Linie zwischen Ende und Anfang der sichtbaren Strecke schließen (nicht als Feld werten).
+- Für Google-Anmeldung braucht der Besitzer einen OAuth-Client in der Google Cloud Console; Weiterleitungsadresse in Supabase: https://oc-app-png.github.io/turf-ride/
 
 - Noch offen: Zählweise der Feld-Rangliste Tage (jetzt), Wochen oder höchstens 2 Fahrten pro Woche (gegen unerreichbare Vielfahrer*innen).
 - Umschließen: Besitzer will beide Pläne („Nur freie“ / „Auch fremde“) mit echten Fahrten vergleichen und dann entscheiden. Obergrenze später ansehen.
