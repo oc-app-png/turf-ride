@@ -53,6 +53,16 @@ create table public.rides (
 );
 create index rides_started_at on public.rides (started_at);
 
+-- ---------- Zugriffsrechte ----------
+-- Ausdrücklich vergeben, damit das Schema auch ohne „Grant API access to new tables automatically“ funktioniert.
+-- Nicht angemeldete Besucher*innen (anon) bekommen gar nichts, angemeldete nur, was die Regeln unten erlauben.
+
+revoke all on public.profiles, public.private_settings, public.invites, public.rides from anon, authenticated;
+grant select, update (display_name) on public.profiles to authenticated;
+grant select, update (privacy_m) on public.private_settings to authenticated;
+grant select, insert (code, created_by) on public.invites to authenticated;
+grant select, insert, update, delete on public.rides to authenticated;
+
 -- ---------- Hilfsfunktion ----------
 
 create or replace function public.is_member()
