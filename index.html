@@ -68,6 +68,9 @@ button, input, select { font: inherit; color: inherit }
 .cell h3 button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 1.1rem; padding: 0 2px }
 .cell p, .tilewarn p { margin: 2px 0 }
 .cell .who { font-weight: 600 }
+.selbar { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 800; background: var(--surface); border: 1px solid var(--accent); border-radius: 99px; padding: 5px 6px 5px 14px; display: flex; gap: 10px; align-items: center; font-size: .86rem; box-shadow: 0 2px 8px rgba(0,0,0,.15); max-width: calc(100% - 24px) }
+.selbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.selbar button { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 4px 12px; font-weight: 600; cursor: pointer; white-space: nowrap }
 .seg.viewsw { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 800; background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,.15) }
 .viewsw label { white-space: nowrap }
 .cell { bottom: 80px !important }
@@ -198,6 +201,7 @@ details ol { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 6px; fon
     </div>
     <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
     <div class="tilewarn" id="tileWarn" hidden></div>
+    <div class="selbar" id="selBar" hidden></div>
     <div class="cell" id="cellInfo" hidden></div>
     <div class="viewsw seg" role="radiogroup" aria-label="Ansicht">
       <input type="radio" name="view" id="vGame" value="game" checked><label for="vGame">Wettbewerb</label>
@@ -803,6 +807,12 @@ function render() {
     </li>`;
   }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
 
+  const bar = $("selBar");
+  if (state.sel) {
+    bar.innerHTML = `<span>Hervorgehoben: „${esc(state.sel.name)}“</span><button type="button" id="selClear">Alle zeigen</button>`;
+    bar.hidden = false;
+    $("selClear").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); };
+  } else bar.hidden = true;
   renderMe();
   renderFights();
   renderCell();
@@ -1016,7 +1026,7 @@ function confirmPending() {
   });
   closePending();
   const one = added[added.length - 1];
-  state.sel = added.length === 1 ? one : null; state.cell = null;
+  state.sel = null; state.cell = null;
   const stored = persist();
   refresh(); fit(added);
   const okText = added.length === 1
@@ -1041,12 +1051,12 @@ document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.gpx$/i.test(x.name)); if (f.length) handleFiles(f); } });
 
 document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
-  state.edge = +i.value; state.cell = null; savePrefs(); refresh();
+  state.edge = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
 }));
 document.querySelectorAll('input[name="priv"]').forEach(i => i.addEventListener("change", () => {
-  state.privacy = +i.value; state.cell = null; savePrefs(); refresh();
+  state.privacy = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();
 }));
-$("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; savePrefs(); refresh(); fit(); });
+$("samples").addEventListener("change", e => { state.showSamples = e.target.checked; state.cell = null; state.sel = null; savePrefs(); refresh(); fit(); });
 function savePrefs() { save(PREFS, { view: state.view, enclose: state.enclose, boardMode: state.boardMode, salt: state.salt, me: state.me, edge: state.edge, privacy: state.privacy, showSamples: state.showSamples, base: state.base }); }
 
 $("rides").addEventListener("click", e => {
@@ -1097,7 +1107,7 @@ if (prefs.base === "topo") state.base = "topo";
 if (["disc", "patch"].includes(prefs.boardMode)) { state.boardMode = prefs.boardMode; $(prefs.boardMode === "disc" ? "bmDisc" : "bmPatch").checked = true; }
 if (["off", "free", "all"].includes(prefs.enclose)) { state.enclose = prefs.enclose; $({ off: "encOff", free: "encFree", all: "encAll" }[prefs.enclose]).checked = true; }
 if (prefs.view === "mine") { state.view = "mine"; $("vMine").checked = true; }
-document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("change", () => { state.enclose = i.value; state.cell = null; savePrefs(); refresh(); }));
+document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("change", () => { state.enclose = i.value; state.cell = null; state.sel = null; savePrefs(); refresh(); }));
 document.querySelectorAll('input[name="view"]').forEach(i => i.addEventListener("change", () => { state.view = i.value; state.sel = null; savePrefs(); render(); drawAll(); }));
 document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
 bases[state.base].addTo(map);
