@@ -102,6 +102,8 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Ideen für später
 
+- **Wunsch des Besitzers (vorgemerkt, nach hinten gestellt):** Willkommensgruß „Willkommen NAME“ nach der Anmeldung und ein insgesamt schönerer Look der Seite.
+
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
 - Automatischer Import neuer Garmin-Fahrten: offizielles Connect Developer Program ist nur für Firmen, braucht Freigabe, wohl mit Gebühren; die neue Personal API ist nur für den Eigengebrauch erlaubt. Strava-API ist ungeeignet, weil Daten seit 11/2024 nur der Person selbst gezeigt werden dürfen. Stand: FIT/ZIP-Import und intervals.icu als Ersatz.
 - H3 als weltweit einheitliches Raster
