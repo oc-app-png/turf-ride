@@ -28,8 +28,16 @@ const backend = window.TR_MOCK_BACKEND || (() => {
     async session() { const { data } = await sb.auth.getSession(); return data.session ? { id: data.session.user.id, email: data.session.user.email } : null; },
     onChange(cb) { sb.auth.onAuthStateChange((_ev, s) => cb(s ? { id: s.user.id, email: s.user.email } : null)); },
     async providers() {
-      try { const r = await fetch(SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: SUPABASE_KEY } }); const d = await r.json(); return d.external || {}; }
-      catch { return {}; }
+      // null = Server nicht erreichbar (z. B. pausiert). Zwei Versuche, je höchstens 8 Sekunden.
+      for (let i = 0; i < 2; i++) {
+        const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+        try {
+          const r = await fetch(SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: SUPABASE_KEY }, signal: stop.signal });
+          if (r.ok) return (await r.json()).external || {};
+        } catch {} finally { clearTimeout(t); }
+        if (!i) await new Promise(ok => setTimeout(ok, 1500));
+      }
+      return null;
     },
     async signInEmail(email) { must(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: here(), shouldCreateUser: true } })); },
     async signInGoogle() { must(await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: here() } })); },

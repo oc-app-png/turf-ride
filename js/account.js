@@ -29,16 +29,26 @@ async function acctInit() {
     $("acct").innerHTML = `<p class="hint" style="margin:0">Die Anmeldung ist gerade nicht erreichbar. Die Demo mit Beispielfahrten funktioniert trotzdem.</p>`;
     return;
   }
-  state.providers = await backend.providers();
-  backend.onChange(u => acctOnUser(u));
-  acctOnUser(await backend.session());
+  backend.onChange(u => { if (acctReady) acctOnUser(u); });
+  await acctConnect();
+}
+/* Server ansprechen: Anmelde-Arten und Anmeldung laden. Antwortet er nicht, zeigt der Konto-Kasten das deutlich an. */
+let acctReady = false, acctDown = false;
+async function acctConnect() {
+  acctStage = "loading"; acctRender();
+  const pr = await backend.providers();
+  acctDown = !pr; state.providers = pr || {};
+  let u = null;
+  try { u = await backend.session(); } catch { acctDown = true; }
+  acctReady = true; state.authUser = null;
+  await acctOnUser(u);
 }
 
 async function acctOnUser(u) {
   if (!u) {
     acctSeq++; state.authUser = null;
     if (state.online) goLocal();
-    acctStage = "out"; acctRender(); return;
+    acctStage = acctDown ? "down" : "out"; acctRender(); return;
   }
   if (state.authUser && state.authUser.id === u.id && acctStage !== "out") return; // z. B. nur Token erneuert
   const seq = ++acctSeq;
@@ -46,14 +56,16 @@ async function acctOnUser(u) {
   try {
     const prof = await backend.profile(u.id);
     if (seq !== acctSeq) return;
+    acctDown = false;
     if (!prof) { acctStage = "join"; acctRender(); return; }
     const st = await backend.settings(u.id);
     if (seq !== acctSeq) return;
     state.account = { id: u.id, email: u.email, name: prof.display_name, salt: st.salt, privacy: st.privacy_m };
     await goOnline();
   } catch (e) {
+    // Fehler heißt: Server antwortet nicht richtig. Den Einladungscode braucht nur, wer wirklich noch kein Profil hat.
     if (seq !== acctSeq) return;
-    acctStage = "join"; acctRender(); setAcctMsg(e.message, "err");
+    state.authUser = null; acctStage = "down"; acctRender(); setAcctMsg(e.message, "err");
   }
 }
 
@@ -107,6 +119,13 @@ function acctRender() {
   const box = $("acct");
   if (acctStage === "off") return;
   if (acctStage === "loading") { box.innerHTML = `<p class="hint" style="margin:0">Einen Moment …</p>`; return; }
+  if (acctStage === "down") {
+    box.innerHTML = `<p class="acct-who"><b>Server gerade nicht erreichbar</b></p>
+      <p class="hint" style="margin:0 0 10px">Anmelden geht im Moment nicht, und du siehst nur die Demo. Prüfe deine Internetverbindung und versuch es noch einmal. Hilft das nicht, ist die Datenbank vielleicht pausiert. Fahrten, die schon im Konto sind, bleiben dort gespeichert.</p>
+      <div class="actions"><button type="button" class="btn small primary" id="acctRetry">Nochmal versuchen</button></div>`;
+    $("acctRetry").onclick = () => { setAcctMsg(""); acctConnect(); };
+    return;
+  }
   if (acctStage === "out") {
     box.innerHTML = `
       <p class="hint" style="margin:0 0 10px">Melde dich an, um mit deinen Freund*innen auf einer gemeinsamen Karte zu spielen. Ohne Anmeldung siehst du die Demo.</p>

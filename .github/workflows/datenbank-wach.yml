@@ -1,0 +1,18 @@
+# Hält die kostenlose Supabase-Datenbank wach: Supabase pausiert Projekte nach etwa 7 Tagen ohne Nutzung.
+# Einmal am Tag eine kleine Abfrage mit dem öffentlichen Schlüssel aus js/backend.js. Es werden keine Daten gelesen:
+# Ohne Anmeldung lehnt die Datenbank ab (Code 42501), und genau diese Antwort zeigt, dass sie läuft.
+name: Datenbank wach halten
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  abfrage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Datenbank abfragen
+        run: bash tools/datenbank-wach.sh
