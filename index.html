@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..9;1,62..125,100..9&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=20261228-2245">
+<link rel="stylesheet" href="css/style.css?v=20261228-2251">
 </head>
 <body data-tab="karte">
 <main class="app">
@@ -137,7 +137,7 @@
           <input type="radio" name="enc" id="encAll" value="all"><label for="encAll">Auch fremde</label>
         </span>
       </div>
-      <p class="hint">Felder, die ganz von deinen Feldern umringt sind, gehören auch dir (gestrichelt). Wer dort durchfährt, übernimmt sie sofort. Bei „Auch fremde“ werden auch Felder anderer im Inneren übernommen.</p>
+      <p class="hint">Fährst du in einer einzigen Fahrt um ein Gebiet herum, gehört dir auch das Innere (gestrichelt). Mehrere Fahrten zusammen zählen nicht. Wer dort durchfährt, übernimmt das Feld sofort. Bei „Auch fremde“ werden auch Felder anderer im Inneren übernommen.</p>
       <div id="samplesBox">
       <div class="row">
         <label class="check"><input type="checkbox" id="samples" checked> Beispielfahrten anzeigen</label>
@@ -160,7 +160,7 @@
           <li>Jedes Feld hat eine eigene Rangliste: Wie oft war jede Person in den letzten 4 Wochen dort (höchstens einmal pro Tag)?</li>
           <li><b>Fährst du durch ein Feld und stehst danach in seiner Rangliste ganz oben, gehört es dir.</b> Sonst bleibt es, wem es gehört. Bei Gleichstand behält es der Besitz.</li>
           <li>Ohne Fahrt ändert sich nichts: Ein Feld bleibt beim Besitz, bis jemand vorbeifährt und dabei ganz oben steht.</li>
-          <li>Umschließen: Felder, die ganz von deinen Feldern umringt sind, gehören auch dir. Wer dort durchfährt, übernimmt sie sofort.</li>
+          <li>Umschließen: Fährst du in einer einzigen Fahrt um ein Gebiet herum, gehört dir auch das Innere. Mehrere Fahrten zusammen zählen nicht. Wer dort durchfährt, übernimmt das Feld sofort.</li>
           <li>Zweite Wertung „Entdeckt“: alle Felder, die du jemals befahren hast. Die kann dir niemand mehr nehmen.</li>
           <li>Nicht gewertet werden Fahrten mit mehr als 45 km/h Schnitt, mehr als 90 km/h über eine Minute, GPS-Sprüngen oder unter 1 km Länge.</li>
           <li>Rund um Start und Ziel (einstellbar, standardmäßig 500 m) wird nichts angezeigt und nichts gezählt.</li>
@@ -168,25 +168,25 @@
         </ol>
       </details>
     </section>
-    <p class="version t-du">Prototyp · <span id="appVersion">Stand 28.12.2026, 22:45</span></p>
+    <p class="version t-du">Prototyp · <span id="appVersion">Stand 28.12.2026, 22:51</span></p>
   </aside>
   <div class="toast" id="toast" role="status" hidden></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="js/util.js?v=20261228-2245"></script>
-<script src="js/state.js?v=20261228-2245"></script>
-<script src="js/grid.js?v=20261228-2245"></script>
-<script src="js/gpx.js?v=20261228-2245"></script>
-<script src="js/ride.js?v=20261228-2245"></script>
-<script src="js/rules.js?v=20261228-2245"></script>
-<script src="js/map.js?v=20261228-2245"></script>
+<script src="js/util.js?v=20261228-2251"></script>
+<script src="js/state.js?v=20261228-2251"></script>
+<script src="js/grid.js?v=20261228-2251"></script>
+<script src="js/gpx.js?v=20261228-2251"></script>
+<script src="js/ride.js?v=20261228-2251"></script>
+<script src="js/rules.js?v=20261228-2251"></script>
+<script src="js/map.js?v=20261228-2251"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="js/importer.js?v=20261228-2245"></script>
-<script src="js/intervals.js?v=20261228-2245"></script>
-<script src="js/backend.js?v=20261228-2245"></script>
-<script src="js/ui.js?v=20261228-2245"></script>
-<script src="js/account.js?v=20261228-2245"></script>
-<script src="js/main.js?v=20261228-2245"></script>
+<script src="js/importer.js?v=20261228-2251"></script>
+<script src="js/intervals.js?v=20261228-2251"></script>
+<script src="js/backend.js?v=20261228-2251"></script>
+<script src="js/ui.js?v=20261228-2251"></script>
+<script src="js/account.js?v=20261228-2251"></script>
+<script src="js/main.js?v=20261228-2251"></script>
 </body>
 </html>

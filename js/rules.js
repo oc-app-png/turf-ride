@@ -36,8 +36,9 @@ function zoneCells(r) {
   });
   return out;
 }
-/* Umschließen: Alles, was von eigenen Feldern plus den Feldern dieser Fahrt (plus Privatzonen) ganz umringt ist.
-   Eine gefahrene Runde umschließt also immer ihr Inneres, auch wenn einzelne Ringfelder jemand anderem gehören. */
+/* Umschließen: Alles, was von den Feldern EINER Fahrt (plus deren Lücke am Start/Ziel) ganz umringt ist.
+   Felder aus früheren Fahrten zählen nicht als Rand: Mehrere Fahrten zusammen umschließen nichts.
+   Eine gefahrene Runde umschließt immer ihr Inneres, auch wenn einzelne Ringfelder jemand anderem gehören. */
 function enclosedBy(walls, seeds) {
   const seen = new Set(), inner = [];
   seeds.forEach(sk => {
@@ -86,7 +87,7 @@ function recompute() {
     state.latRef = Math.round(sum / n * 2) / 2;
   }
   state.s = state.edge / Math.cos(state.latRef * RAD);
-  const owners = new Map(), disc = new Map(), visits = new Map(), ownedBy = new Map(), wallsBy = new Map();
+  const owners = new Map(), disc = new Map(), visits = new Map(), ownedBy = new Map();
   const ownedSet = p => { if (!ownedBy.has(p)) ownedBy.set(p, new Set()); return ownedBy.get(p); };
   const give = (k, o, p) => { if (o.rider) ownedSet(o.rider).delete(k); o.rider = p; ownedSet(p).add(k); };
   act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
@@ -113,10 +114,8 @@ function recompute() {
       if (o.enclosed || mine > others) { give(k, o, p); o.since = r; o.enclosed = false; r.captured++; }
     });
     if (state.enclose !== "off") {
-      if (!wallsBy.has(p)) wallsBy.set(p, new Set());
-      const zw = wallsBy.get(p), zc = zoneCells(r); zc.forEach(k => zw.add(k));
-      const walls = new Set([...ownedSet(p), ...r.cells, ...zw]);
-      enclosedBy(walls, [...r.cells, ...zc]).forEach(k => {
+      const walls = new Set([...r.cells, ...zoneCells(r)]);
+      enclosedBy(walls, walls).forEach(k => {
         let o = owners.get(k);
         if (!o) { const [q, rr] = qrOf(k); o = { q, r: rr, rider: null, since: r, first: null, enclosed: true }; owners.set(k, o); give(k, o, p); r.enclosedGain++; }
         else if (o.rider !== p && state.enclose === "all") { give(k, o, p); o.since = r; o.enclosed = true; r.enclosedGain++; }
