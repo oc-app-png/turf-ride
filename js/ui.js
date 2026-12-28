@@ -60,10 +60,12 @@ function render() {
         <span class="ride-name">${esc(r.name)}</span>
       </button>
       ${rideStats(r)}
+      <button type="button" class="mini" data-act="sel" data-mini="${esc(r.id)}" aria-label="„${esc(r.name)}“ auf der Karte zeigen"></button>
       ${st.valid ? `<p class="gain">${rideGain(r)}</p>` : ""}
       <div class="chips">${chips.join("")}${r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id) ? `<span class="links"><button type="button" class="del edit-btn" data-act="edit">Bearbeiten</button><button type="button" class="del" data-act="del">Löschen</button></span>` : ""}</div>
     </li>`;
   }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben deine erste hoch.</li>`;
+  miniMaps();
 
   const bar = $("selBar");
   if (state.sel) {
@@ -95,8 +97,8 @@ function showTab(tab) {
 }
 /* Am Handy liegt der Reiter über der Karte: für „Zeigen“ zurück zur Karte */
 function toMap() { if (isPhone()) showTab("karte"); }
-document.addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) { if (isPhone()) closeInfo(); showTab(b.dataset.tab); } });
-$("goUpload").onclick = () => { closeInfo(); showTab("fahrten"); };
+document.addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) { closeAfter(); if (isPhone()) closeInfo(); showTab(b.dataset.tab); } });
+$("goUpload").onclick = () => { closeAfter(); closeInfo(); showTab("fahrten"); };
 function closeInfo() {
   if ($("cellInfo").hidden) return;
   if (state.rideInfo) { state.rideInfo = null; state.sel = null; } state.cell = null;
@@ -104,11 +106,11 @@ function closeInfo() {
 }
 /* Höhe der Übersicht am Handy messen, damit die Karte genau darüber endet */
 function measureSheet() {
-  const h = $("overview").offsetHeight;
+  const h = $("after").offsetHeight ? $("after").offsetHeight : $("overview").offsetHeight;
   if (h && isPhone()) document.documentElement.style.setProperty("--sheet", h + "px");
 }
 if (window.ResizeObserver) {
-  new ResizeObserver(measureSheet).observe($("overview"));
+  const ro = new ResizeObserver(measureSheet); ro.observe($("overview")); ro.observe($("after"));
   new ResizeObserver(() => map.invalidateSize({ animate: false })).observe($("map"));
 }
 /* Zeile in der Übersicht, solange man nicht angemeldet ist */
@@ -122,7 +124,7 @@ function renderDemoBar() {
 /* Letzte eigene Fahrt unten links in der Karte (nur am Computer) */
 function renderLast() {
   const box = $("lastRide"), r = active().filter(x => x.rider === state.me).sort((a, b) => b.start - a.start)[0];
-  box.hidden = !r || !!state.sel || !$("cellInfo").hidden;
+  box.hidden = !r || !!state.sel || !$("cellInfo").hidden || !$("after").hidden;
   if (box.hidden) return;
   box.innerHTML = `<small class="k">${state.online || state.me === "Du" ? "Deine letzte Fahrt" : `Letzte Fahrt von ${esc(state.me)}`}, ${dfLong(r.start)}</small><h3>${esc(r.name)}</h3>${rideStats(r)}
     <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="lastShow">Zeigen</button></div>`;
@@ -131,13 +133,13 @@ function renderLast() {
 function rankLi(x) {
   return `<li class="${x.p === state.me ? "me" : ""}"><span>${x.rank}.</span>${avatar(x.p)}<span>${esc(x.p)}${x.p === state.me ? " (du)" : ""}</span><span>${x.n}</span></li>`;
 }
-function renderCell() { renderCellBox(); renderLast(); }
+function renderCell() { renderCellBox(); renderAfter(); renderLast(); }
 function renderCellBox() {
   const box = $("cellInfo");
   if (state.rideInfo && !state.cell) { renderRideInfo(box); return; }
   if (!state.cell) { box.hidden = true; return; }
   const [q, r] = state.cell, k = kOf(q, r), o = state.owners.get(k);
-  let html = `<h3><span>Feld ${q} / ${r}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>`;
+  let html = `<h3><span>${esc(fieldName(k))}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>`;
   if (state.view === "mine") {
     const ds = (state.visits.get(k) || new Map()).get(state.me);
     html += ds && ds.length
@@ -189,7 +191,7 @@ function renderFights() {
       if (my > 0 && need(k, state.me, rows) === 1) close.push({ k, who: [o.rider], text: `Gehört ${o.rider}` });
     }
   });
-  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 4).map(x => `<li>${avatar(x.who[0])}<span><b>Feld ${x.k.replace(",", " / ")}</b><small>${esc(x.text)}</small></span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 4 ? `<li><span class="hint">und ${arr.length - 4} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
+  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 4).map(x => `<li>${avatar(x.who[0])}<span><b>${esc(fieldName(x.k))}</b><small>${esc(x.text)}</small></span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 4 ? `<li><span class="hint">und ${arr.length - 4} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
   // Kurzfassung für die Übersicht am Handy: wer die meisten eigenen Felder bedroht
   const by = new Map(); hot.forEach(x => x.who.forEach(p => by.set(p, (by.get(p) || 0) + 1)));
   const top = [...by].sort((a, b) => b[1] - a[1])[0];
@@ -415,7 +417,9 @@ function confirmPending() {
   state.sel = null; state.cell = null;
   const stored = persist();
   followCat(added);
-  refresh(); toMap(); fit(added);
+  refresh();
+  if (added.length === 1 && stored) { openAfter(one); return; }
+  toMap(); fit(added);
   const okText = added.length === 1
     ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.discovered)} Felder neu entdeckt, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
     : `${added.length} Fahrten gespeichert.`;
@@ -432,9 +436,10 @@ async function confirmPendingOnline() {
   await reloadOnline(false);
   const mine = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
   if (followCat(mine)) refresh();
+  const one = mine[mine.length - 1];
+  if (ok === 1 && rides.length === 1 && one && !errors.length) { setMsg(""); openAfter(one); return; }
   if (ok) toMap();
   fit(mine);
-  const one = mine[mine.length - 1];
   const okText = ok === 1 && one
     ? (one.stats.valid ? `„${one.name}“ gespeichert: ${nf(one.discovered || 0)} Felder neu entdeckt, ${nf(one.captured || 0)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
     : `${ok} von ${rides.length} Fahrten gespeichert.`;
@@ -545,10 +550,11 @@ function renderRideInfo(box) {
     ${st.valid && CATS[cat] ? `<div class="rank-title">Im ${CATS[cat]}-Revier</div>
       <p>${nf(r.cells ? r.cells.size : 0)} Felder befahren · ${nf(r.discovered || 0)} neu entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</p>` : ""}
     ${chips ? `<div class="chips" style="margin-top:6px">${chips}</div>` : ""}
-    <div class="actions" style="margin-top:8px"><button type="button" class="btn small primary" id="riFit">Ganze Strecke zeigen</button>${own ? `<button type="button" class="btn small" id="riEdit">Bearbeiten</button>` : ""}</div>`;
+    <div class="actions" style="margin-top:8px"><button type="button" class="btn small primary" id="riFit">Ganze Strecke zeigen</button>${own ? `<button type="button" class="btn small" id="riShare">${shareFiles() ? "Teilen" : "Bild speichern"}</button><button type="button" class="btn small" id="riEdit">Bearbeiten</button>` : ""}</div>`;
   box.hidden = false;
   $("cellX").onclick = () => { state.rideInfo = null; state.sel = null; render(); drawCells(); drawRoutes(); };
   $("riFit").onclick = () => fit([r]);
+  if ($("riShare")) $("riShare").onclick = () => shareRide(r);
   if ($("riEdit")) $("riEdit").onclick = () => {
     state.editId = r.id; showTab("fahrten"); render();
     const li = document.querySelector(`.ride[data-id="${CSS.escape(r.id)}"]`);

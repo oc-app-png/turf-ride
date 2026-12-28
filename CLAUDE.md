@@ -5,7 +5,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Stand
 
 - Prototyp ohne Build-Schritt: `index.html` (Seitenaufbau), `css/style.css`, Skripte unter `js/`.
-- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `map` → (supabase-js 2.118.0 von jsDelivr) → `importer` → `intervals` → `backend` → `ui` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
+- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `light` → `map` → `orte/index` → `places` → (supabase-js 2.118.0 von jsDelivr) → `importer` → `intervals` → `backend` → `ui` → `after` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
   - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `importer.js` FIT-Leser, ZIP-Leser (Garmin-Export), `importFiles` · `intervals.js` Fahrten über intervals.icu holen · `backend.js` Server-Zugriff (Supabase, über `window.TR_MOCK_BACKEND` für Tests ersetzbar) · `ui.js` Oberfläche und Bedienung · `account.js` Konto-Kasten, Online-Modus, Einladungen, Übernahme lokaler Fahrten, Konto löschen · `main.js` Start
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
 - **Zwei Modi:** Ohne Anmeldung läuft die **Demo** wie bisher (Beispielfahrten, Fahrten im `localStorage`, Testmodus). Mit Anmeldung und Einladung läuft der **Online-Modus** mit Supabase: gemeinsame Karte, Fahrten in der Datenbank.
@@ -14,7 +14,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
 - **Gendern mit Sternchen** in Oberfläche und Texten: Fahrer*in, Mitspieler*innen, „Neue*r Fahrer*in …“. Wo möglich neutral formulieren („Person“, „die eigenen Felder“).
 
-## Aussehen (neuer Look, Teil 1 eingebaut)
+## Aussehen (neuer Look, Teil 1 und 2 eingebaut)
 
 - Vorlage: Claude-Design-Entwurf „Turf Ride: neuer Look“ (https://claude.ai/artifact/MugSXSbX2f134wiZ8MF8T8, Seite „Neuer Look“; „Trikot“, „Asphalt“, „Kartenblatt“ sind verworfen). Schrift Archivo, Blau `#1f5eff`, viel Weiß, große schräge Zahl. Dunkler Modus folgt dem Gerät.
 - **Reiter** (`body[data-tab]`, `showTab()` in `ui.js`): `karte` (Übersicht), `fahrten` (Hochladen + Liste), `rang` (Rangliste + Umkämpft), `du` (Konto, Einstellungen, Testmodus, Regeln, Stand). Abschnitte tragen die Klasse `t-<Reiter>`.
@@ -22,11 +22,14 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - **Handy** (bis 920 px): Karte oben, Übersicht darunter (Höhe wird gemessen: `--sheet`), Menü unten. Feld- und Fahrt-Kasten legen sich über die Übersicht. „Zeigen“ springt zurück zur Karte (`toMap()`).
 - Personen haben einen runden Buchstaben in ihrer Farbe (`avatar()` in `state.js`, Farben `--p1…6`, Schrift darauf `--i1…6`).
 - `setMsg` blendet die Meldung kurz unten ein (`#toast`), wenn der Reiter „Fahrten“ nicht offen ist.
-- **Teil 2, noch offen:** hellere Karte (OpenFreeMap, braucht MapLibre), Ansicht „Nach der Fahrt“ mit Teilen, kleine Karten in der Fahrtenliste, Ortsnamen statt Feldnummern.
+- **Helle Karte** (`light.js`, Standard): OpenFreeMap, Stil „Bright“, über MapLibre 5.24.2 und `@maplibre/maplibre-gl-leaflet` 0.1.4 (jsDelivr, erst bei Bedarf geladen). Ortsnamen deutsch, wo vorhanden. Klappt das Laden nicht, springt die Karte auf CyclOSM um, die gespeicherte Wahl bleibt. Kartenwahl steht in den Einstellungen als `karte` (früher `base`; nur OpenTopoMap wird von dort übernommen).
+- **Kleine Karten** in der Fahrtenliste (`after.js`): Strecke und Felder als SVG, dahinter ein Kartenbild aus einer unsichtbaren MapLibre-Karte (`snapshot()`, nacheinander, nur für sichtbare Einträge, nur bei heller Karte).
+- **Nach der Fahrt** (`openAfter()`): erscheint nach dem Hochladen einer einzelnen Fahrt und bei „Zeigen“ nach dem automatischen Abruf. Wichtigstes Ergebnis groß, darunter wer wie viele Felder verliert (`r.stolen` aus `recompute`). **Teilen** erzeugt ein Bild im Browser (1080 × 1350), ohne Namen von Mitspieler*innen und nur mit dem sichtbaren Teil der Strecke; am Handy über das Teilen-Menü, sonst als Download.
+- **Ortsnamen** (`places.js`): „2,3 km nördlich von Gauting“ statt „Feld 12 / 34“. Orte aus GeoNames (CC BY 4.0) liegen in `js/orte/` (nur Europa, 5°-Kacheln, erzeugt mit `tools/orte.js`), kein fremder Dienst wird gefragt. Ohne Ort im Umkreis von 20 km bleibt die Feldnummer.
 
 ## Technik
 
-- Karte: Leaflet 1.9.4 von cdnjs. Kartenstile: CyclOSM (Standard) und OpenTopoMap, umschaltbar.
+- Karte: Leaflet 1.9.4 von cdnjs. Kartenstile: Hell (OpenFreeMap, Standard), CyclOSM und OpenTopoMap, umschaltbar.
 - Raster: eigenes Sechseck-Raster (pointy-top, axiale Koordinaten) in Web-Mercator-Einheiten. Kantenlänge wählbar 250 m, 500 m (Standard) oder 1 km, umgerechnet über `cos(latRef)`. Später durch H3 ersetzen.
 - `localStorage`-Schlüssel: `rr-rides-v1` (hochgeladene Fahrten), `rr-prefs-v2` (Einstellungen). Bei inkompatiblen Änderungen Versionsnummer erhöhen.
 - Beispielfahrten werden im Code erzeugt (`makeSample`), sind ausgedacht und folgen keinen Straßen. Sie sind als „Beispiel“ markiert und abschaltbar.
@@ -69,7 +72,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Arbeitsweise
 
 - **Bei jeder Änderung am Aussehen den Skill „frontend-design“ benutzen** (Wunsch des Besitzers, vor dem Gestalten laden: `frontend-design:frontend-design`). Er kommt aus einem Plugin und liegt nicht im Repo; fehlt er in einer Sitzung, dem Besitzer kurz Bescheid geben. Der Entwurf „Turf Ride: neuer Look“ und Wünsche des Besitzers haben Vorrang vor dem Skill.
-- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
+- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. `tiles.openfreemap.org` ist in der Umgebung freigegeben, die helle Karte lässt sich also echt testen; CyclOSM und OpenTopoMap kann nur der Besitzer über GitHub Pages prüfen.
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
 - Nach jeder Änderung **vorher `python3 tools/version.py` ausführen** (setzt „Stand …“ unten im Reiter „Du“ und die `?v=`-Kennungen an CSS und Skripten, damit Browser und der GitHub-Pages-Zwischenspeicher sicher neu laden), dann auf `main` pushen. Der Besitzer lädt mit Strg + F5 neu und kann am „Stand“ prüfen, ob die neue Version läuft.
 

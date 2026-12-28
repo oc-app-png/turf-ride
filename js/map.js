@@ -4,20 +4,21 @@
 "use strict";
 
 /* ---------- Karte ---------- */
-const map = L.map("map", { zoomControl: false, worldCopyJump: true, minZoom: 4 }).setView([48.05, 11.4], 11);
+const map = L.map("map", { zoomControl: false, worldCopyJump: true, minZoom: 4, maxZoom: 20 }).setView([48.05, 11.4], 11);
 L.control.zoom({ position: "bottomright", zoomInTitle: "Hineinzoomen", zoomOutTitle: "Herauszoomen" }).addTo(map);
 L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
 const bases = {
+  hell: new LightLayer(),
   cyclosm: L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", {
     subdomains: "abc", maxZoom: 20,
     attribution: '<a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" target="_blank">CyclOSM</a> | Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende'
   }),
   topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
-    subdomains: "abc", maxZoom: 17,
+    subdomains: "abc", maxNativeZoom: 17, maxZoom: 20,
     attribution: 'Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende, SRTM | Darstellung: &copy; <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a> (CC-BY-SA)'
   })
 };
-const baseNames = { "CyclOSM (Radkarte)": bases.cyclosm, "OpenTopoMap (Höhenlinien)": bases.topo };
+const baseNames = { "Hell (OpenFreeMap)": bases.hell, "CyclOSM (Radkarte)": bases.cyclosm, "OpenTopoMap (Höhenlinien)": bases.topo };
 L.control.layers(baseNames, null, { position: "bottomright", collapsed: true }).addTo(map);
 /* Knöpfe „Mein Standort“ und „Alle“ stehen mit in der Leiste unten rechts */
 const MapBtns = L.Control.extend({ onAdd() { const el = $("mapBtns"); L.DomEvent.disableClickPropagation(el); return el; } });
@@ -26,7 +27,7 @@ map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank
 
 // Hinweis, falls Kartenbilder nicht laden
 const tileStat = new Map();
-Object.entries(bases).forEach(([key, layer]) => {
+Object.entries(bases).filter(([key]) => key !== "hell").forEach(([key, layer]) => {
   tileStat.set(layer, { ok: 0, err: 0 });
   layer.on("tileload", () => { tileStat.get(layer).ok++; $("tileWarn").hidden = true; });
   layer.on("tileerror", () => {
@@ -38,7 +39,16 @@ Object.entries(bases).forEach(([key, layer]) => {
     }
   });
 });
-map.on("baselayerchange", e => { state.base = e.layer === bases.topo ? "topo" : "cyclosm"; $("tileWarn").hidden = true; savePrefs(); });
+let lightFailed = false;
+map.on("baselayerchange", e => {
+  $("tileWarn").hidden = true;
+  if (lightFailed && e.layer === bases.cyclosm) { lightFailed = false; return; }   // nur Ersatz, die Wahl bleibt „Hell“
+  state.base = Object.keys(bases).find(k => bases[k] === e.layer) || "hell"; savePrefs();
+});
+bases.hell.on("lighterror", e => {
+  console.warn("Helle Karte:", e.error && e.error.message);
+  lightFailed = true; map.removeLayer(bases.hell); bases.cyclosm.addTo(map);
+});
 
 ["grid", "cells", "routes", "pick"].forEach((n, i) => { map.createPane(n).style.zIndex = 410 + i * 10; });
 const rend = { grid: L.canvas({ pane: "grid" }), cells: L.canvas({ pane: "cells" }), routes: L.canvas({ pane: "routes" }), pick: L.svg({ pane: "pick" }) };
@@ -163,7 +173,8 @@ function fit(list) {
   const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
   list.forEach(r => b.extend(r.bounds));
   // Am Computer liegt links die schwebende Karte über der Landkarte
-  map.fitBounds(b, { paddingTopLeft: [leftPad() + 20, isPhone() ? 120 : 90], paddingBottomRight: [isPhone() ? 30 : 70, 40] });
+  const after = !$("after").hidden;   // „Nach der Fahrt“: am Computer rechts daneben, am Handy ohne Knöpfe oben
+  map.fitBounds(b, { paddingTopLeft: [(after && !isPhone() ? $("after").getBoundingClientRect().right : leftPad()) + 20, isPhone() ? (after ? 30 : 120) : 90], paddingBottomRight: [isPhone() ? 30 : 70, 40] });
 }
 
 /* Mauszeiger zur Hand, wenn er über einer Strecke steht (nur mit Maus) */

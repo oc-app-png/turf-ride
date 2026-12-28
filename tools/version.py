@@ -6,7 +6,7 @@ now = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin"))
 tag, label = now.strftime("%Y%m%d-%H%M"), now.strftime("Stand %d.%m.%Y, %H:%M")
 p = pathlib.Path(__file__).resolve().parent.parent / "index.html"
 s = p.read_text()
-s = re.sub(r'((?:src|href)="(?:js/[a-z]+\.js|css/style\.css))(\?v=[^"]*)?"', rf'\1?v={tag}"', s)
+s = re.sub(r'((?:src|href)="(?:js/[a-z/]+\.js|css/style\.css))(\?v=[^"]*)?"', rf'\1?v={tag}"', s)
 s = re.sub(r'(<span id="appVersion">)[^<]*(</span>)', rf'\g<1>{label}\g<2>', s)
 p.write_text(s)
 print(label)

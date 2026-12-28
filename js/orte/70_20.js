@@ -1,0 +1,1 @@
+orteDa("70_20",[["Skjervøy",70031,20971],["Øksfjord",70239,22351],["Lakselv",70051,24972],["Kvalsund",70503,23980],["Ávanuorri",70996,24662],["Hammerfest",70663,23682],["Rypefjord",70641,23672],["Breivikbotn",70589,22287]]);

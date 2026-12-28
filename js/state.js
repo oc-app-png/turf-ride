@@ -3,7 +3,7 @@
    die Reihenfolge der <script>-Tags in index.html ist wichtig. */
 "use strict";
 
-const state = { online: false, account: null, authUser: null, localSaved: null, providers: {}, rides: [], disc: new Map(), visits: new Map(), largest: new Map(), enclose: "free", view: "game", cat: "road", boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "cyclosm" };
+const state = { online: false, account: null, authUser: null, localSaved: null, providers: {}, rides: [], disc: new Map(), visits: new Map(), largest: new Map(), enclose: "free", view: "game", cat: "road", boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, cell: null, owners: new Map(), latRef: 48, s: 500, base: "hell" };
 let colors = {};
 /* ---------- Revier berechnen ---------- */
 /* Drei getrennte Reviere: Rennrad, Gravel, MTB. E-Bike und Alltag zählen nirgends („none“). Beispielfahrten = Rennrad. */
@@ -24,5 +24,5 @@ const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
 /* Im Online-Modus gelten Name, Feldgröße und Beispielfahrten vom Konto; gespeichert werden weiter die Werte der Demo. */
 function savePrefs() {
   const l = state.online && state.localSaved ? state.localSaved : state;
-  save(PREFS, { cat: state.cat, view: state.view, enclose: state.enclose, boardMode: state.boardMode, salt: state.salt, me: l.me, edge: l.edge, privacy: l.privacy, showSamples: l.showSamples, base: state.base });
+  save(PREFS, { cat: state.cat, view: state.view, enclose: state.enclose, boardMode: state.boardMode, salt: state.salt, me: l.me, edge: l.edge, privacy: l.privacy, showSamples: l.showSamples, karte: state.base });
 }

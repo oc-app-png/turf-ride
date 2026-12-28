@@ -13,7 +13,8 @@ if (!prefs.salt) savePrefs();
 if (typeof prefs.me === "string" && prefs.me.trim()) { state.me = prefs.me.trim(); }
 if ([0, 500, 1000].includes(prefs.privacy)) { state.privacy = prefs.privacy; $("priv" + prefs.privacy).checked = true; }
 if (typeof prefs.showSamples === "boolean") { state.showSamples = prefs.showSamples; $("samples").checked = prefs.showSamples; }
-if (prefs.base === "topo") state.base = "topo";
+// Früher war CyclOSM voreingestellt (prefs.base); nur eine bewusste Wahl von OpenTopoMap wird übernommen.
+if (bases[prefs.karte]) state.base = prefs.karte; else if (prefs.base === "topo") state.base = "topo";
 if (["disc", "patch"].includes(prefs.boardMode)) { state.boardMode = prefs.boardMode; $(prefs.boardMode === "disc" ? "bmDisc" : "bmPatch").checked = true; }
 if (["off", "free", "all"].includes(prefs.enclose)) { state.enclose = prefs.enclose; $({ off: "encOff", free: "encFree", all: "encAll" }[prefs.enclose]).checked = true; }
 if (prefs.view === "mine") { state.view = "mine"; $("vMine").checked = true; }
