@@ -31,8 +31,8 @@ function render() {
   renderDemoBar();
 
   const mode = state.boardMode;
-  $("boardHint").textContent = `${CATS[state.cat]}-Revier · ` + (mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
-    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.");
+  $("boardHint").textContent = `${CATS[state.cat]}: ` + (mode === "disc" ? "Alle Felder, in denen jemand schon einmal war. Die kann niemand mehr abnehmen."
+    : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "So viele Felder gehören jeder Person gerade.");
   const board = [...rideCount.keys()].map(n => ({ n, c: mode === "disc" ? discOf(n) : mode === "patch" ? (state.largest.get(n) || 0) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
     <li><span class="pos">${i + 1}</span>${avatar(b.n)}
@@ -56,7 +56,7 @@ function render() {
     </li>`;
     return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
       <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
-        <span class="ride-by">${avatar(r.rider)}<span><b>${esc(r.rider)}</b><small>${dfLong(r.start)} · ${BIKES[r.bike || "road"]}</small></span></span>
+        <span class="ride-by">${avatar(r.rider)}<span><b>${esc(r.rider)}</b><small>${dfLong(r.start)}, ${BIKES[r.bike || "road"]}</small></span></span>
         <span class="ride-name">${esc(r.name)}</span>
       </button>
       ${rideStats(r)}
