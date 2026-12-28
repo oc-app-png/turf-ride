@@ -68,6 +68,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 ## Arbeitsweise
 
+- **Bei jeder Änderung am Aussehen den Skill „frontend-design“ benutzen** (Wunsch des Besitzers, vor dem Gestalten laden: `frontend-design:frontend-design`). Er kommt aus einem Plugin und liegt nicht im Repo; fehlt er in einer Sitzung, dem Besitzer kurz Bescheid geben. Der Entwurf „Turf Ride: neuer Look“ und Wünsche des Besitzers haben Vorrang vor dem Skill.
 - Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
 - Nach jeder Änderung **vorher `python3 tools/version.py` ausführen** (setzt „Stand …“ unten im Reiter „Du“ und die `?v=`-Kennungen an CSS und Skripten, damit Browser und der GitHub-Pages-Zwischenspeicher sicher neu laden), dann auf `main` pushen. Der Besitzer lädt mit Strg + F5 neu und kann am „Stand“ prüfen, ob die neue Version läuft.
