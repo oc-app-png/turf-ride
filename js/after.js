@@ -3,6 +3,8 @@
    Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich. */
 "use strict";
 
+let afterId = null;
+const afterRide = () => afterId ? state.rides.find(x => x.id === afterId) || null : null;
 /* Ausschnitt um die sichtbare Strecke: Umrechnung in Bildpunkte plus Mitte und Zoom für MapLibre */
 function rideFrame(r, w, h, pad) {
   applyPrivacy(r);
@@ -12,7 +14,7 @@ function rideFrame(r, w, h, pad) {
   const f = Math.min((w - 2 * pad) / Math.max(x1 - x0, 1500), (h - 2 * pad) / Math.max(y1 - y0, 1500)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ll = unproj(cx, cy);
   const px = (x, y) => [w / 2 + (x - cx) * f, h / 2 - (y - cy) * f];
   const n = v => Math.round(v * 10) / 10;
-  let route = "", cells = "";
+  let route = "", cells = "", inner = "";
   r.runs.forEach(a => {
     let lx = null, ly = null;
     for (let i = 0; i < a.length; i += 2) {
@@ -21,12 +23,15 @@ function rideFrame(r, w, h, pad) {
       route += (lx === null ? "M" : "L") + n(x) + " " + n(y); lx = x; ly = y;
     }
   });
-  if (r.stats.valid && r.cells) r.cells.forEach(k => {
-    const [q, rr] = qrOf(k), c = center(q, rr);
-    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, p = px(c[0] + state.s * .97 * Math.cos(a), c[1] + state.s * .97 * Math.sin(a)); cells += (i ? "L" : "M") + n(p[0]) + " " + n(p[1]); }
-    cells += "Z";
-  });
-  return { route, cells, view: { center: [ll[1], ll[0]], zoom: Math.log2(f * 2 * Math.PI * RE / 512) } };
+  const hex = (k, size) => { const [q, rr] = qrOf(k), c = center(q, rr); let d = "";
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, p = px(c[0] + state.s * size * Math.cos(a), c[1] + state.s * size * Math.sin(a)); d += (i ? "L" : "M") + n(p[0]) + " " + n(p[1]); }
+    return d + "Z"; };
+  if (r.stats.valid) {
+    const ring = r.cells || new Set(); ring.forEach(k => { cells += hex(k, .97); });
+    // Umrundetes Gebiet als geschlossene Fläche ohne Fugen; befahrene Felder liegen schon in „cells“
+    (r.inner || new Set()).forEach(k => { if (!ring.has(k)) inner += hex(k, 1); });
+  }
+  return { route, cells, inner, view: { center: [ll[1], ll[0]], zoom: Math.log2(f * 2 * Math.PI * RE / 512) } };
 }
 
 /* ---------- Kleine Karten in der Fahrtenliste ---------- */
@@ -37,7 +42,7 @@ function miniFill(el) {
   if (!f) { el.remove(); return; }
   const c = r.stats.valid ? colorOf(r.rider) : colors.muted, key = r.id + "|" + f.view.zoom.toFixed(3);
   el.innerHTML = `<svg viewBox="0 0 ${MINI.w} ${MINI.h}" preserveAspectRatio="xMidYMid slice"><image width="${MINI.w}" height="${MINI.h}"${miniImg.has(key) ? ` href="${miniImg.get(key)}"` : ""}/>
-    <path d="${f.cells}" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-opacity=".5" stroke-width=".7"/>
+    <path d="${f.inner}" fill="${c}" fill-opacity=".26"/><path d="${f.cells}" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-opacity=".5" stroke-width=".7"/>
     <path d="${f.route}" class="halo"/><path d="${f.route}" class="line" stroke="${c}"${r.stats.valid ? "" : ` stroke-dasharray="5 5"`}/></svg>`;
   if (miniImg.has(key) || state.base !== "hell") return;
   // Kurz warten: Wer schnell durch die Liste rollt, soll nicht jede Karte laden
@@ -53,7 +58,6 @@ const miniWatch = new IntersectionObserver(es => es.forEach(e => { if (e.isInter
 function miniMaps() { miniWatch.disconnect(); document.querySelectorAll("#rides [data-mini]").forEach(el => miniWatch.observe(el)); }
 
 /* ---------- Nach der Fahrt ---------- */
-let afterId = null;
 const feld = n => n === 1 ? "Feld" : "Felder";
 /* Wichtigstes Ergebnis zuerst: abgenommen, sonst neu entdeckt, sonst befahren. Die übrigen Zahlen kommen darunter. */
 function rideResult(r) {
@@ -71,10 +75,10 @@ function openAfter(r) {
   sharePrepare(r);
   $("after").querySelector("h2").focus({ preventScroll: true });
 }
-function closeAfter() { if (!afterId) return; afterId = null; renderCell(); measureSheet(); }
+function closeAfter() { if (!afterId) return; afterId = null; document.body.classList.remove("after-on"); $("after").hidden = true; renderCell(); drawCells(); measureSheet(); }
 function renderAfter() {
   const box = $("after"), r = afterId && state.rides.find(x => x.id === afterId);
-  if (!r || state.cell || state.rideInfo) { if (afterId || !box.hidden) { afterId = null; box.hidden = true; document.body.classList.remove("after-on"); measureSheet(); } return; }
+  if (!r || state.cell || state.rideInfo) { if (afterId || !box.hidden) { afterId = null; box.hidden = true; document.body.classList.remove("after-on"); drawCells(); measureSheet(); } return; }
   const x = rideResult(r), bad = r.stats.flags.filter(f => f.bad);
   box.innerHTML = `<div class="after-head"><h2 tabindex="-1">${x.title}</h2><p>${esc(r.name)}</p></div>
     ${bad.length ? `<p class="tip">Nicht gewertet: ${esc(bad.map(f => f.text).join(", "))}</p>` : ""}
@@ -93,7 +97,7 @@ function renderAfter() {
 const shareFiles = () => { try { return matchMedia("(pointer: coarse)").matches && !!navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.png", { type: "image/png" })] }); } catch { return false; } };
 let shareJob = null;
 function sharePrepare(r) {
-  const key = [r.id, r.name, state.s, r.captured, r.discovered, r.enclosedGain].join("|");
+  const key = [r.id, r.name, state.s, r.captured, r.discovered, r.enclosedGain, r.inner && r.inner.size].join("|");
   if (!shareJob || shareJob.key !== key) { shareJob = { key, blob: null }; const j = shareJob; j.p = shareImage(r).then(b => (j.blob = b)); j.p.catch(() => { if (shareJob === j) shareJob = null; }); }
   return shareJob;
 }
@@ -107,8 +111,8 @@ async function shareImage(r) {
     const url = await snapshot(f.view, W / 2, MH / 2, 2);
     if (url) await new Promise(ok => { const i = new Image(); i.onload = () => { g.drawImage(i, 0, 0, W, MH); pic = true; ok(); }; i.onerror = ok; i.src = url; });
     g.save(); g.beginPath(); g.rect(0, 0, W, MH); g.clip(); g.scale(2, 2); g.lineJoin = g.lineCap = "round";
-    const cells = new Path2D(f.cells), route = new Path2D(f.route);
-    g.fillStyle = col; g.strokeStyle = col; g.globalAlpha = .3; g.fill(cells); g.globalAlpha = .6; g.lineWidth = .8; g.stroke(cells); g.globalAlpha = 1;
+    const cells = new Path2D(f.cells), inner = new Path2D(f.inner), route = new Path2D(f.route);
+    g.fillStyle = col; g.strokeStyle = col; g.globalAlpha = .26; g.fill(inner); g.globalAlpha = .3; g.fill(cells); g.globalAlpha = .6; g.lineWidth = .8; g.stroke(cells); g.globalAlpha = 1;
     g.strokeStyle = "#ffffff"; g.lineWidth = 7; g.stroke(route); g.strokeStyle = col; g.lineWidth = 3.6; g.stroke(route); g.restore();
   }
   const F = `Archivo, "Segoe UI", sans-serif`, X = 64, x = rideResult(r);

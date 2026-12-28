@@ -16,13 +16,15 @@ const countIn = (days, to) => { let n = 0; for (let i = days.length - 1; i >= 0 
 function zoneCells(r) {
   const out = [];
   if (r.source === "cloud") {
-    // Privatzonen anderer sind unbekannt: Lücke einer Runde mit einer gedachten Linie zwischen Ende und Anfang schließen.
-    if (!r.runs.length) return out;
-    const a = r.runs[r.runs.length - 1], b = r.runs[0];
-    const ax = a[a.length - 2], ay = a[a.length - 1], bx = b[0], by = b[1], L0 = Math.hypot(bx - ax, by - ay);
-    if (L0 * Math.cos(state.latRef * RAD) > 3000) return out;
-    const m = Math.max(1, Math.ceil(L0 / (state.s * 0.35)));
-    for (let k = 0; k <= m; k++) out.push(keyOf(ax + (bx - ax) * k / m, ay + (by - ay) * k / m));
+    // Privatzonen anderer sind unbekannt: jede Lücke mit einer gedachten Linie schließen, zwischen Ende und Anfang
+    // und auch unterwegs (wer mitten in der Fahrt an zu Hause vorbeikommt, hat dort eine Lücke in der Strecke).
+    r.runs.forEach((a, i) => {
+      const b = r.runs[(i + 1) % r.runs.length];
+      const ax = a[a.length - 2], ay = a[a.length - 1], bx = b[0], by = b[1], L0 = Math.hypot(bx - ax, by - ay);
+      if (L0 * Math.cos(state.latRef * RAD) > 3000) return;
+      const m = Math.max(1, Math.ceil(L0 / (state.s * 0.35)));
+      for (let k = 0; k <= m; k++) out.push(keyOf(ax + (bx - ax) * k / m, ay + (by - ay) * k / m));
+    });
     return out;
   }
   if (!r.zones || !r.zones.length) return out;
@@ -91,7 +93,7 @@ function recompute() {
   const ownedSet = p => { if (!ownedBy.has(p)) ownedBy.set(p, new Set()); return ownedBy.get(p); };
   const give = (k, o, p) => { if (o.rider) ownedSet(o.rider).delete(k); o.rider = p; ownedSet(p).add(k); };
   act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
-  act.forEach(r => { r.newCells = r.captured = r.discovered = r.enclosedGain = 0; r.stolen = new Map(); });
+  act.forEach(r => { r.newCells = r.captured = r.discovered = r.enclosedGain = 0; r.stolen = new Map(); r.inner = new Set(); });
   const steal = (r, from) => r.stolen.set(from, (r.stolen.get(from) || 0) + 1);
   act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
     const p = r.rider, d = dayNum(r.start);
@@ -120,6 +122,7 @@ function recompute() {
         let o = owners.get(k);
         if (!o) { const [q, rr] = qrOf(k); o = { q, r: rr, rider: null, since: r, first: null, enclosed: true }; owners.set(k, o); give(k, o, p); r.enclosedGain++; }
         else if (o.rider !== p && state.enclose === "all") { steal(r, o.rider); give(k, o, p); o.since = r; o.enclosed = true; r.enclosedGain++; }
+        if (o.rider === p) r.inner.add(k);   // umrundet und danach im eigenen Besitz: wird bei der Fahrt markiert
       });
     }
   });

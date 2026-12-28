@@ -74,6 +74,8 @@ function drawGrid() {
   L.polygon(polys, { renderer: rend.grid, color: "#2c3742", weight: .8, opacity: .28, fill: false, interactive: false }).addTo(gGrid);
 }
 /* Ist eine Fahrt ausgewählt, bleiben ihre Strecke und ihre Felder unverändert; alles andere wird stark abgeschwächt. */
+/* Von der ausgewählten (oder gerade hochgeladenen) Fahrt umrundetes Gebiet: deutlich gefüllt */
+const INNER = .3;
 const DIM = { line: .18, halo: .12, cellFill: .06, cellLine: .18 };
 /* Aussehen der Felder: befahrene (normal) und umschlossene. Umschlossene bewusst sehr zurückhaltend, weil sie große Flächen bilden. */
 const CELL = { fill: .2, line: .75, weight: 1.4, encFill: .09, encLine: .3, encWeight: .8 };
@@ -85,10 +87,10 @@ function cellStyle() {
 }
 function drawCells() {
   gCells.clearLayers();
-  const sel = state.sel, groups = new Map();
+  const sel = state.sel, focus = sel || afterRide(), groups = new Map();
   const add = (k, q, r, rider, enclosed) => {
-    const dim = !!sel && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "");
-    if (!groups.has(key)) groups.set(key, { rider, dim, enclosed, polys: [] });
+    const inner = !!focus && !!focus.inner && focus.inner.has(k) && rider === focus.rider, dim = !!sel && !inner && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "") + (inner ? "|i" : "");
+    if (!groups.has(key)) groups.set(key, { rider, dim, enclosed, inner, polys: [] });
     groups.get(key).polys.push(hexLatLngs(q, r, .97));
   };
   if (state.view === "mine") (state.disc.get(state.me) || new Set()).forEach(k => { const [q, r] = qrOf(k); add(k, q, r, state.me, false); });
@@ -97,7 +99,7 @@ function drawCells() {
   groups.forEach(g => {
     const c = colorOf(g.rider);
     L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1 : g.enclosed ? cs.encWeight : cs.weight, opacity: g.dim ? DIM.cellLine : g.enclosed ? cs.encLine : cs.line,
-      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.enclosed ? cs.encFill : cs.fill, interactive: false }).addTo(gCells);
+      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.inner ? Math.max(INNER, g.enclosed ? cs.encFill : cs.fill) : g.enclosed ? cs.encFill : cs.fill, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
