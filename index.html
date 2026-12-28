@@ -6,49 +6,65 @@
 <title>Turf Ride</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..9;1,62..125,100..9&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<link rel="stylesheet" href="css/style.css?v=20261228-2240">
+<link rel="stylesheet" href="css/style.css?v=20261228-2245">
 </head>
-<body>
-<header class="top">
-  <h1 class="brand">Turf <span>Ride</span></h1>
-  <span class="tag">Prototyp · Fahr dein Revier · <span id="appVersion">Stand 28.12.2026, 22:40</span></span>
-</header>
-
+<body data-tab="karte">
 <main class="app">
   <section class="map-wrap" aria-label="Revierkarte">
     <div id="map"></div>
-    <div class="hud">
-      <div class="stat you"><b id="hYou">0</b><small id="hYouL">Deine Felder</small></div>
-      <div class="stat"><b id="hArea">0</b><small id="hAreaL">Dein km²</small></div>
-      <div class="stat"><b id="hDisc">0</b><small id="hDiscL">Entdeckt</small></div>
-    </div>
-    <button type="button" class="fitbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
-    <button type="button" class="fitbtn locbtn" id="zLoc" title="Mein Standort" aria-label="Zu meinem Standort">◎</button>
-    <div class="tilewarn" id="tileWarn" hidden></div>
-    <div class="selbar" id="selBar" hidden></div>
-    <div class="selbar autonote" id="autoNote" role="status" hidden></div>
-    <div class="cell" id="cellInfo" hidden></div>
-    <div class="catsw seg" role="radiogroup" aria-label="Revier">
+    <div class="mapbar">
+      <div class="catsw seg" role="radiogroup" aria-label="Revier">
       <input type="radio" name="cat" id="cRoad" value="road" checked><label for="cRoad">Rennrad</label>
       <input type="radio" name="cat" id="cGravel" value="gravel"><label for="cGravel">Gravel</label>
       <input type="radio" name="cat" id="cMtb" value="mtb"><label for="cMtb">MTB</label>
     </div>
-    <div class="viewsw seg" role="radiogroup" aria-label="Ansicht">
+      <button type="button" class="avatar avbtn" data-tab="du" aria-label="Zu deinem Konto"></button>
+      <div class="viewsw seg" role="radiogroup" aria-label="Ansicht">
       <input type="radio" name="view" id="vGame" value="game" checked><label for="vGame">Wettbewerb</label>
       <input type="radio" name="view" id="vMine" value="mine"><label for="vMine">Meine Karte</label>
     </div>
+    </div>
+    <div class="mapbtns" id="mapBtns">
+      <button type="button" class="mapbtn" id="zLoc" title="Mein Standort" aria-label="Zu meinem Standort"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><path d="M10 1.500v3M10 15.500v3M1.5 10h3M15.5 10h3"/></svg></button>
+      <button type="button" class="mapbtn" id="zFit" title="Alle Fahrten zeigen" aria-label="Alle Fahrten zeigen">Alle</button>
+    </div>
+    <div class="notes">
+      <div class="tilewarn" id="tileWarn" hidden></div>
+      <div class="selbar" id="selBar" hidden></div>
+      <div class="selbar autonote" id="autoNote" role="status" hidden></div>
+    </div>
+    <div class="cell last" id="lastRide" hidden></div>
   </section>
+  <div class="cell" id="cellInfo" hidden></div>
 
-  <aside>
-    <section class="panel acct" id="acctPanel">
-      <h2>Konto</h2>
-      <div id="acct"><p class="hint" style="margin:0">Einen Moment …</p></div>
-      <p class="msg" id="acctMsg" role="status"></p>
+  <aside id="side">
+    <header class="top">
+      <h1 class="brand">Turf <span>Ride</span></h1>
+      <button type="button" class="avatar avbtn" data-tab="du" aria-label="Zu deinem Konto"></button>
+    </header>
+    <nav class="tabs" aria-label="Hauptmenü">
+      <button type="button" data-tab="karte" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Zm0 0v13m6-10.5v13"/></svg><span><span class="only-phone">Karte</span><span class="only-desk">Übersicht</span></span></button>
+      <button type="button" data-tab="fahrten"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.8" cy="16.5" r="3.3"/><circle cx="18.2" cy="16.5" r="3.3"/><path d="M5.8 16.5 9 9.500h6l3.2 7M9 9.500l3.2 7L15 9.500M8 7h2.500M15 9.5 14.3 6.500H17"/></svg><span>Fahrten</span></button>
+      <button type="button" data-tab="rang"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20v-7h5v7m0 0V5h6v15m0 0V10h5v10M3 20h18"/></svg><span>Rangliste</span></button>
+      <button type="button" data-tab="du"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9c0-4 3.5-6 8-6s8 2 8 6"/></svg><span>Du</span></button>
+    </nav>
+
+    <section class="over t-karte" id="overview" aria-label="Übersicht">
+      <p class="hello" id="hello">Willkommen</p>
+      <div class="lead"><b id="hYou">0</b><span id="hYouL">Felder in deinem Revier</span></div>
+      <div class="facts">
+        <div><small id="hAreaL">Fläche</small><b id="hArea">0</b></div>
+        <div><small id="hDiscL">Entdeckt</small><b id="hDisc">0</b></div>
+        <div><small id="hRankL">Platz</small><b id="hRank">–</b></div>
+      </div>
+      <div class="demobar" id="demoBar" hidden></div>
+      <div class="alarm" id="alarm" hidden></div>
+      <button type="button" class="btn primary big" id="goUpload">Fahrt hochladen</button>
     </section>
 
-    <section class="panel">
+    <section class="panel t-fahrten">
       <h2>Fahrt hochladen</h2>
       <div id="uploadArea">
       <label class="drop" id="drop" for="file">
@@ -63,8 +79,37 @@
       <p class="hint" id="uploadHint">Export z. B. aus Garmin Connect, Wahoo oder Strava („Als GPX exportieren“). Die Datei bleibt in deinem Browser.</p>
     </section>
 
-    <section class="panel">
-      <h2>Spielfeld</h2>
+    <section class="panel t-fahrten">
+      <h2>Fahrten</h2>
+      <ul class="rides" id="rides"></ul>
+    </section>
+
+    <section class="panel t-rang" id="boardPanel">
+      <div class="board-head">
+        <h2>Rangliste</h2>
+        <span class="seg" role="radiogroup" aria-label="Wertung">
+          <input type="radio" name="bmode" id="bmOwn" value="own" checked><label for="bmOwn">Revier</label>
+          <input type="radio" name="bmode" id="bmPatch" value="patch"><label for="bmPatch">Am Stück</label>
+          <input type="radio" name="bmode" id="bmDisc" value="disc"><label for="bmDisc">Entdeckt</label>
+        </span>
+      </div>
+      <p class="hint board-hint" id="boardHint"></p>
+      <ol class="board" id="board"></ol>
+    </section>
+
+    <section class="panel t-rang" id="fightsPanel">
+      <h2>Umkämpfte Felder</h2>
+      <div id="fights"></div>
+    </section>
+
+    <section class="panel acct t-du" id="acctPanel">
+      <h2>Konto</h2>
+      <div id="acct"><p class="hint" style="margin:0">Einen Moment …</p></div>
+      <p class="msg" id="acctMsg" role="status"></p>
+    </section>
+
+    <section class="panel t-du">
+      <h2>Einstellungen</h2>
       <div id="edgeBox">
       <div class="row" style="margin-top:0">
         <span class="seg" role="radiogroup" aria-label="Feldgröße">
@@ -73,7 +118,7 @@
           <input type="radio" name="edge" id="e1000" value="1000"><label for="e1000">1 km</label>
         </span>
       </div>
-      <p class="hint">Kantenlänge der Sechsecke. Fürs Rennrad sind 500 m ein guter Start. Kartenstil wechselst du oben rechts in der Karte.</p>
+      <p class="hint">Kantenlänge der Sechsecke. Fürs Rennrad sind 500 m ein guter Start. Den Kartenstil wechselst du über das Ebenen-Symbol in der Karte.</p>
       </div>
       <div class="row">
         <span class="row-lbl" id="privLbl">Start und Ziel verbergen</span>
@@ -101,36 +146,13 @@
       </div>
     </section>
 
-    <section class="panel">
-      <div class="board-head">
-        <h2>Rangliste</h2>
-        <span class="seg" role="radiogroup" aria-label="Wertung">
-          <input type="radio" name="bmode" id="bmOwn" value="own" checked><label for="bmOwn">Revier</label>
-          <input type="radio" name="bmode" id="bmPatch" value="patch"><label for="bmPatch">Am Stück</label>
-          <input type="radio" name="bmode" id="bmDisc" value="disc"><label for="bmDisc">Entdeckt</label>
-        </span>
-      </div>
-      <p class="hint board-hint" id="boardHint"></p>
-      <ol class="board" id="board"></ol>
-    </section>
-
-    <section class="panel" id="fightsPanel">
-      <h2>Umkämpfte Felder</h2>
-      <div id="fights"></div>
-    </section>
-
-    <section class="panel testmode" id="testPanel">
+    <section class="panel testmode t-du" id="testPanel">
       <h2>Testmodus: Mitspieler*innen</h2>
       <p class="hint tm-intro">Solange es keine Konten gibt, spielst du hier mehrere Fahrer*innen auf einem Gerät nach. Wer ausgewählt ist, gilt als „du“: Oben stehen die eigenen Felder, und neue Fahrten sind dafür vorausgewählt.</p>
       <div class="field"><span id="meLbl">Du spielst gerade als</span><div id="mePick"></div></div>
     </section>
 
-    <section class="panel">
-      <h2>Fahrten</h2>
-      <ul class="rides" id="rides"></ul>
-    </section>
-
-    <section class="panel">
+    <section class="panel t-du">
       <details>
         <summary>Spielregeln</summary>
         <ol>
@@ -146,23 +168,25 @@
         </ol>
       </details>
     </section>
+    <p class="version t-du">Prototyp · <span id="appVersion">Stand 28.12.2026, 22:45</span></p>
   </aside>
+  <div class="toast" id="toast" role="status" hidden></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="js/util.js?v=20261228-2240"></script>
-<script src="js/state.js?v=20261228-2240"></script>
-<script src="js/grid.js?v=20261228-2240"></script>
-<script src="js/gpx.js?v=20261228-2240"></script>
-<script src="js/ride.js?v=20261228-2240"></script>
-<script src="js/rules.js?v=20261228-2240"></script>
-<script src="js/map.js?v=20261228-2240"></script>
+<script src="js/util.js?v=20261228-2245"></script>
+<script src="js/state.js?v=20261228-2245"></script>
+<script src="js/grid.js?v=20261228-2245"></script>
+<script src="js/gpx.js?v=20261228-2245"></script>
+<script src="js/ride.js?v=20261228-2245"></script>
+<script src="js/rules.js?v=20261228-2245"></script>
+<script src="js/map.js?v=20261228-2245"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="js/importer.js?v=20261228-2240"></script>
-<script src="js/intervals.js?v=20261228-2240"></script>
-<script src="js/backend.js?v=20261228-2240"></script>
-<script src="js/ui.js?v=20261228-2240"></script>
-<script src="js/account.js?v=20261228-2240"></script>
-<script src="js/main.js?v=20261228-2240"></script>
+<script src="js/importer.js?v=20261228-2245"></script>
+<script src="js/intervals.js?v=20261228-2245"></script>
+<script src="js/backend.js?v=20261228-2245"></script>
+<script src="js/ui.js?v=20261228-2245"></script>
+<script src="js/account.js?v=20261228-2245"></script>
+<script src="js/main.js?v=20261228-2245"></script>
 </body>
 </html>

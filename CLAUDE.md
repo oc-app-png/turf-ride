@@ -14,6 +14,16 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.
 - **Gendern mit Sternchen** in Oberfläche und Texten: Fahrer*in, Mitspieler*innen, „Neue*r Fahrer*in …“. Wo möglich neutral formulieren („Person“, „die eigenen Felder“).
 
+## Aussehen (neuer Look, Teil 1 eingebaut)
+
+- Vorlage: Claude-Design-Entwurf „Turf Ride: neuer Look“ (https://claude.ai/artifact/MugSXSbX2f134wiZ8MF8T8, Seite „Neuer Look“; „Trikot“, „Asphalt“, „Kartenblatt“ sind verworfen). Schrift Archivo, Blau `#1f5eff`, viel Weiß, große schräge Zahl. Dunkler Modus folgt dem Gerät.
+- **Reiter** (`body[data-tab]`, `showTab()` in `ui.js`): `karte` (Übersicht), `fahrten` (Hochladen + Liste), `rang` (Rangliste + Umkämpft), `du` (Konto, Einstellungen, Testmodus, Regeln, Stand). Abschnitte tragen die Klasse `t-<Reiter>`.
+- **Computer** (ab 921 px): Karte über die ganze Fläche, links schwebende Karte; die Rangliste steht mit in der Übersicht, unten links in der Karte „Deine letzte Fahrt“. `leftPad()`/`centerOn()` in `map.js` gleichen die verdeckte linke Seite aus.
+- **Handy** (bis 920 px): Karte oben, Übersicht darunter (Höhe wird gemessen: `--sheet`), Menü unten. Feld- und Fahrt-Kasten legen sich über die Übersicht. „Zeigen“ springt zurück zur Karte (`toMap()`).
+- Personen haben einen runden Buchstaben in ihrer Farbe (`avatar()` in `state.js`, Farben `--p1…6`, Schrift darauf `--i1…6`).
+- `setMsg` blendet die Meldung kurz unten ein (`#toast`), wenn der Reiter „Fahrten“ nicht offen ist.
+- **Teil 2, noch offen:** hellere Karte (OpenFreeMap, braucht MapLibre), Ansicht „Nach der Fahrt“ mit Teilen, kleine Karten in der Fahrtenliste, Ortsnamen statt Feldnummern.
+
 ## Technik
 
 - Karte: Leaflet 1.9.4 von cdnjs. Kartenstile: CyclOSM (Standard) und OpenTopoMap, umschaltbar.
@@ -39,7 +49,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - **Aussehen der Felder** (`CELL`/`CELL_FAR`/`cellStyle()` in `map.js`): **abhängig vom Zoom**. Ab Zoom 13 befahrene Felder Füllung 0,2 / Rand 0,75 (1,4 px), umschlossene Füllung 0,09 / gestrichelter Rand 0,3 (0,8 px). Weit herausgezoomt (Zoom 9 und weniger) kräftiger: befahrene 0,42, umschlossene 0,24, dazwischen fließend. Grund: Über dunklem Gebirge (z. B. Gardasee) gingen die Felder in der Übersicht unter. Wunsch des Besitzers: nah dran eher mehr Transparenz.
 - **Klick auf eine Strecke in der Karte** (bis 10 Pixel Abstand, `routeAt` in `map.js`): Fahrt wird hervorgehoben, Kasten zeigt Name, Fahrer*in, Datum, Art, km, hm, Ø km/h, Fahrzeit, im Revier befahren/neu entdeckt/abgenommen/umschlossen, Wertungshinweise, „Ganze Strecke zeigen“ und bei eigenen Fahrten „Bearbeiten“ (`renderRideInfo` in `ui.js`). Klick neben die Strecke zeigt wie bisher das Feld.
 - Revier wechseln behält den Kartenausschnitt (kein automatisches Herauszoomen).
-- **Kartenausschnitt beim Öffnen** (`initView` in `map.js`): letzter Ausschnitt wird im Browser gemerkt (`tr-view-v1`) und wiederhergestellt; nur beim allerersten Öffnen „alles zeigen“. Danach, wenn der Browser es erlaubt, zum **aktuellen Standort** (gemerkter Zoom). Knopf **◎** unter „Alle“ springt zum Standort (Zoom ≥ 13) und setzt einen blauen Punkt. Der Standort bleibt im Browser, wird nie gespeichert oder hochgeladen. Anmelden verändert den Ausschnitt nicht mehr.
+- **Kartenausschnitt beim Öffnen** (`initView` in `map.js`): letzter Ausschnitt wird im Browser gemerkt (`tr-view-v1`) und wiederhergestellt; nur beim allerersten Öffnen „alles zeigen“. Danach, wenn der Browser es erlaubt, zum **aktuellen Standort** (gemerkter Zoom). Standort-Knopf über „Alle“ springt zum Standort (Zoom ≥ 13) und setzt einen blauen Punkt. Der Standort bleibt im Browser, wird nie gespeichert oder hochgeladen. Anmelden verändert den Ausschnitt nicht mehr.
 - Klick auf Strecken: Mauszeiger wird über einer Strecke zur Hand; auf Touch-Geräten 18 statt 10 Pixel Toleranz.
 - Fahrt antippen (in der Liste): Ihre Strecke und die Felder entlang der Strecke bleiben unverändert, alle anderen Strecken und Felder werden stark abgeschwächt (`DIM` im Code). Nochmal antippen, „Alle“ oder „Alle zeigen“ im Hinweis oben in der Karte („Hervorgehoben: …“) hebt die Auswahl auf. Nach dem Hochladen wird nichts automatisch ausgewählt; Einstellungen und Beispielfahrten umschalten hebt die Auswahl auf.
 - Hochgeladene Fahrten lassen sich nachträglich bearbeiten (Name, Art der Fahrt, Fahrer*in). Dabei wird die Fahrt mit `buildRide` neu aufgebaut, die gespeicherten Höhenmeter bleiben erhalten.
@@ -60,7 +70,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 
 - Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. Ob die Kartenbilder laden, kann nur der Besitzer über GitHub Pages prüfen.
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
-- Nach jeder Änderung **vorher `python3 tools/version.py` ausführen** (setzt „Stand …“ oben rechts und die `?v=`-Kennungen an CSS und Skripten, damit Browser und der GitHub-Pages-Zwischenspeicher sicher neu laden), dann auf `main` pushen. Der Besitzer lädt mit Strg + F5 neu und kann am „Stand“ prüfen, ob die neue Version läuft.
+- Nach jeder Änderung **vorher `python3 tools/version.py` ausführen** (setzt „Stand …“ unten im Reiter „Du“ und die `?v=`-Kennungen an CSS und Skripten, damit Browser und der GitHub-Pages-Zwischenspeicher sicher neu laden), dann auf `main` pushen. Der Besitzer lädt mit Strg + F5 neu und kann am „Stand“ prüfen, ob die neue Version läuft.
 
 ## Entschieden, aber noch nicht eingebaut
 
@@ -75,6 +85,9 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Konto löschen mit Bestätigung im Kasten (`delete_my_account`).
 - **Achtung E-Mail:** Der eingebaute Mail-Versand von Supabase schickt nur an Mitglieder des Supabase-Teams und nur wenige Mails pro Stunde. Für Freund*innen eigenen SMTP-Dienst einrichten (z. B. Brevo, Resend) oder Google-Anmeldung nutzen.
 - Getestet: abgemeldeter Zustand mit dem echten Server; angemeldete Abläufe mit einem nachgebauten Backend (`window.TR_MOCK_BACKEND`); Zugriffsregeln mit lokalem PostgreSQL.
+- Google-Anmeldung vom Besitzer am 28.12.2026 erfolgreich getestet, landet im selben Konto wie der E-Mail-Link.
+- **Supabase pausiert kostenlose Projekte nach etwa 7 Tagen ohne Nutzung** (passiert am 10.12.2026). Dagegen fragt `.github/workflows/datenbank-wach.yml` täglich über `tools/datenbank-wach.sh` kurz ab (keine Garantie). GitHub schaltet geplante Aufgaben ab, wenn im Repo 60 Tage nichts passiert. Wieder starten: Supabase-Dashboard → Turf-Ride → „Resume project“.
+- Antwortet der Server nicht (`providers()` gibt `null`), zeigt der Konto-Kasten „Server gerade nicht erreichbar“ mit „Nochmal versuchen“ (Zustand `down`). Der Einladungscode wird nur verlangt, wenn wirklich kein Profil da ist.
 - Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum.
 - **Original-GPX wird nicht gespeichert** (Entscheidung des Besitzers). Gespeichert: sichtbare Abschnitte nach der Privatzone mit Zeit, km, hm, Tempo, Datum, Name, Art. Folge: Privatzone nachträglich nur vergrößerbar, Höhenmeter nicht nachberechenbar; Ausweg ist erneutes Hochladen. Gleiche Startzeit = dieselbe Fahrt, die alte Version wird ersetzt (`unique (user_id, started_at)`). Mittelweg (volle Strecke privat, ohne Gesundheitsdaten) später möglich.
 - Schema-Änderungen für schon eingerichtete Datenbanken liegen unter `supabase/migrations/` und müssen vom Besitzer im SQL Editor ausgeführt werden (002: Art „Alltag“ erlauben).
@@ -101,8 +114,6 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Persönliche Team-Statistiken: Anzahl Gruppenfahrten, eigener Beitrag zum Team-Revier, häufigste*r Mitfahrer*in.
 
 ## Ideen für später
-
-- **Wunsch des Besitzers (vorgemerkt, nach hinten gestellt):** Willkommensgruß „Willkommen NAME“ nach der Anmeldung und ein insgesamt schönerer Look der Seite.
 
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
 - Automatischer Import neuer Garmin-Fahrten: offizielles Connect Developer Program ist nur für Firmen, braucht Freigabe, wohl mit Gebühren; die neue Personal API ist nur für den Eigengebrauch erlaubt. Strava-API ist ungeeignet, weil Daten seit 11/2024 nur der Person selbst gezeigt werden dürfen. Stand: FIT/ZIP-Import und intervals.icu als Ersatz.

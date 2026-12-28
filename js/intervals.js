@@ -198,7 +198,7 @@ function showAutoNote(rides) {
   box.hidden = false;
   $("autoX").onclick = () => { box.hidden = true; };
   $("autoShow").onclick = () => {
-    box.hidden = true;
+    box.hidden = true; toMap();
     const first = info.find(x => CATS[x.cat]);
     if (first && first.cat !== state.cat) setCat(first.cat);
     if (info.length === 1) { state.sel = state.rides.find(y => y.id === info[0].r.id) || null; render(); drawCells(); drawRoutes(); }

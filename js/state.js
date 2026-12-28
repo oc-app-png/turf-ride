@@ -16,6 +16,10 @@ const active = () => pool().filter(r => catOf(r) === state.cat);
 const listRides = () => pool().filter(r => catOf(r) === state.cat || catOf(r) === "none");
 function riders() { const list = [state.me]; pool().forEach(r => { if (!list.includes(r.rider)) list.push(r.rider); }); return list; }
 const colorVar = name => `var(--p${riders().indexOf(name) % 6 + 1})`;
+/* Runder Buchstabe in der Farbe der Person */
+const letterOf = name => ([...String(name || "?").trim()][0] || "?").toUpperCase();
+const avatarStyle = name => { const i = riders().indexOf(name) % 6 + 1; return `background:var(--p${i});color:var(--i${i})`; };
+const avatar = name => `<span class="avatar" aria-hidden="true" style="${avatarStyle(name)}">${esc(letterOf(name))}</span>`;
 const colorOf = name => colors["p" + (riders().indexOf(name) % 6 + 1)];
 /* Im Online-Modus gelten Name, Feldgröße und Beispielfahrten vom Konto; gespeichert werden weiter die Werte der Demo. */
 function savePrefs() {

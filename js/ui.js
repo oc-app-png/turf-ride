@@ -10,25 +10,33 @@ function render() {
   act.forEach(r => rideCount.set(r.rider, (rideCount.get(r.rider) || 0) + 1));
   const you = counts.get(state.me) || 0, du = state.online || ["du", "ich"].includes(state.me.toLowerCase());
   const discOf = n => (state.disc.get(n) || new Set()).size;
+  const km2 = n => `${nf(n * cellArea, n * cellArea < 100 ? 1 : 0)}<i> km²</i>`, area = n => { $("hArea").innerHTML = km2(n); };
+  const rank = [...new Set(counts.values())].sort((a, b) => b - a).indexOf(you) + 1;
+  let lead;
   if (state.view === "mine") {
-    const myRides = act.filter(r => r.rider === state.me).length;
-    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`; $("hYou").textContent = nf(discOf(state.me));
-    $("hAreaL").textContent = "km² befahren"; $("hArea").textContent = nf(discOf(state.me) * cellArea, 1);
-    $("hDiscL").textContent = "Fahrten"; $("hDisc").textContent = nf(myRides);
+    const mine = act.filter(r => r.rider === state.me);
+    lead = discOf(state.me); area(lead);
+    $("hYouL").textContent = "Felder befahren";
+    $("hDiscL").textContent = "Fahrten"; $("hDisc").textContent = nf(mine.length);
+    $("hRankL").textContent = "Strecke"; $("hRank").innerHTML = `${nf(mine.reduce((x, r) => x + r.stats.km, 0))}<i> km</i>`;
   } else {
-    $("hYouL").textContent = du ? "Deine Felder" : `Felder ${state.me}`;
-    $("hAreaL").textContent = du ? "Dein km²" : `km² ${state.me}`;
-    $("hYou").textContent = nf(you); $("hArea").textContent = nf(you * cellArea, 1);
-    $("hDisc").textContent = nf(discOf(state.me)); $("hDiscL").textContent = du ? "Entdeckt" : `Entdeckt ${state.me}`;
+    lead = you; area(lead);
+    $("hYouL").textContent = du ? "Felder in deinem Revier" : `Felder von ${state.me}`;
+    $("hDiscL").textContent = "Entdeckt"; $("hDisc").textContent = nf(discOf(state.me));
+    $("hRankL").textContent = "Platz"; $("hRank").textContent = you ? `${rank}.` : "–";
   }
+  $("hYou").textContent = nf(lead); $("hYou").className = lead > 9999 ? "long" : "";
+  $("hello").textContent = state.online ? `Willkommen, ${state.me}` : du ? "Willkommen bei Turf Ride" : `Willkommen, ${state.me}`;
+  document.querySelectorAll(".avbtn").forEach(b => { b.textContent = letterOf(state.me); b.style.cssText = avatarStyle(state.me); });
+  renderDemoBar();
 
   const mode = state.boardMode;
   $("boardHint").textContent = `${CATS[state.cat]}-Revier · ` + (mode === "disc" ? "Alle Felder, die jemals befahren wurden. Die kann niemand mehr abnehmen."
     : mode === "patch" ? "Größtes zusammenhängendes Revier: Felder, die direkt aneinandergrenzen." : "Felder, die gerade dir gehören.");
   const board = [...rideCount.keys()].map(n => ({ n, c: mode === "disc" ? discOf(n) : mode === "patch" ? (state.largest.get(n) || 0) : (counts.get(n) || 0), rides: rideCount.get(n) })).sort((a, b) => b.c - a.c);
   $("board").innerHTML = board.length ? board.map((b, i) => `
-    <li><span class="pos">${i + 1}</span><span class="dot" style="background:${colorVar(b.n)}"></span>
-      <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>· ${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
+    <li><span class="pos">${i + 1}</span>${avatar(b.n)}
+      <span class="nm">${esc(b.n)}${b.n === state.me ? " (du)" : ""} <small>${b.rides} ${b.rides === 1 ? "Fahrt" : "Fahrten"}</small></span>
       <span class="v">${nf(b.c)}<small>${nf(b.c * cellArea, 1)} km²</small></span></li>`).join("")
     : `<li class="empty">Noch keine Fahrten.</li>`;
 
@@ -36,7 +44,6 @@ function render() {
   $("rides").innerHTML = list.length ? list.map(r => {
     const st = r.stats, chips = [];
     if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
-    if (st.valid) chips.push(`<span class="chip ok">${nf(r.discovered || 0)} entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</span>`);
     st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
     if (r.id === state.editId) return `<li class="ride sel" data-id="${esc(r.id)}">
       <div class="ride-title"><b>Fahrt bearbeiten</b><small>${df(r.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
@@ -49,13 +56,14 @@ function render() {
     </li>`;
     return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
       <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
-        <span class="dot" style="background:${colorVar(r.rider)}"></span>
-        <span class="ride-title"><b>${esc(r.name)}</b><small>${esc(r.rider)} · ${df(r.start)} · ${BIKES[r.bike || "road"]}</small></span>
+        <span class="ride-by">${avatar(r.rider)}<span><b>${esc(r.rider)}</b><small>${dfLong(r.start)} · ${BIKES[r.bike || "road"]}</small></span></span>
+        <span class="ride-name">${esc(r.name)}</span>
       </button>
-      <div class="nums"><span><b>${nf(st.km, 1)}</b> km</span><span><b>${nf(st.gain)}</b> hm</span>${st.hasTime ? `<span>Ø <b>${nf(st.avg, 1)}</b> km/h</span>` : ""}<span><b>${nf(r.cells ? r.cells.size : 0)}</b> Felder</span></div>
+      ${rideStats(r)}
+      ${st.valid ? `<p class="gain">${rideGain(r)}</p>` : ""}
       <div class="chips">${chips.join("")}${r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id) ? `<span class="links"><button type="button" class="del edit-btn" data-act="edit">Bearbeiten</button><button type="button" class="del" data-act="del">Löschen</button></span>` : ""}</div>
     </li>`;
-  }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben eine GPX-Datei hoch.</li>`;
+  }).join("") : `<li class="empty">Noch keine Fahrten. Lade oben deine erste hoch.</li>`;
 
   const bar = $("selBar");
   if (state.sel) {
@@ -67,10 +75,64 @@ function render() {
   renderFights();
   renderCell();
 }
-function rankLi(x) {
-  return `<li class="${x.p === state.me ? "me" : ""}"><span>${x.rank}.</span><span class="dot" style="background:${colorVar(x.p)}"></span><span>${esc(x.p)}${x.p === state.me ? " (du)" : ""}</span><span>${x.n}</span></li>`;
+/* Datum mit Wochentag; das Jahr nur, wenn es nicht das laufende ist */
+const dfLong = t => { const d = new Date(t), o = { weekday: "long", day: "numeric", month: "long" }; if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return d.toLocaleDateString("de-DE", o); };
+function rideStats(r) {
+  const st = r.stats, cell = (l, v, u) => `<div><small>${l}</small><b>${v}${u ? `<i> ${u}</i>` : ""}</b></div>`;
+  return `<div class="pstats">${cell("Distanz", nf(st.km, 1), "km")}${cell("Höhe", nf(st.gain), "m")}${cell("Fahrzeit", st.hasTime && st.moving ? dur(st.moving) : "–", st.hasTime && st.moving ? "h" : "")}${cell("Schnitt", st.hasTime ? nf(st.avg, 1) : "–", st.hasTime ? "km/h" : "")}</div>`;
 }
-function renderCell() {
+const rideGain = r => `${nf(r.discovered || 0)} ${r.discovered === 1 ? "Feld" : "Felder"} entdeckt, ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? `, ${nf(r.enclosedGain)} umschlossen` : ""}`;
+
+/* ---------- Reiter ---------- */
+/* karte (Übersicht), fahrten, rang, du. Am Computer steht die Rangliste mit in der Übersicht. */
+function showTab(tab) {
+  document.body.dataset.tab = tab;
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => {
+    const on = b.dataset.tab === tab || (tab === "rang" && !isPhone() && b.dataset.tab === "karte");
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  $("side").scrollTop = 0; $("toast").hidden = true;
+}
+/* Am Handy liegt der Reiter über der Karte: für „Zeigen“ zurück zur Karte */
+function toMap() { if (isPhone()) showTab("karte"); }
+document.addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) { if (isPhone()) closeInfo(); showTab(b.dataset.tab); } });
+$("goUpload").onclick = () => { closeInfo(); showTab("fahrten"); };
+function closeInfo() {
+  if ($("cellInfo").hidden) return;
+  if (state.rideInfo) { state.rideInfo = null; state.sel = null; } state.cell = null;
+  render(); drawCells(); drawRoutes(); drawPick();
+}
+/* Höhe der Übersicht am Handy messen, damit die Karte genau darüber endet */
+function measureSheet() {
+  const h = $("overview").offsetHeight;
+  if (h && isPhone()) document.documentElement.style.setProperty("--sheet", h + "px");
+}
+if (window.ResizeObserver) {
+  new ResizeObserver(measureSheet).observe($("overview"));
+  new ResizeObserver(() => map.invalidateSize({ animate: false })).observe($("map"));
+}
+/* Zeile in der Übersicht, solange man nicht angemeldet ist */
+function renderDemoBar() {
+  const box = $("demoBar"), t = {
+    out: ["Du siehst die Demo.", "Anmelden"], join: ["Fast geschafft: Dein Einladungscode fehlt noch.", "Eingeben"],
+    down: ["Server gerade nicht erreichbar. Du siehst die Demo.", "Mehr dazu"] }[acctStage];
+  box.hidden = !t;
+  if (t) box.innerHTML = `<span>${t[0]}</span><button type="button" data-tab="du">${t[1]}</button>`;
+}
+/* Letzte eigene Fahrt unten links in der Karte (nur am Computer) */
+function renderLast() {
+  const box = $("lastRide"), r = active().filter(x => x.rider === state.me).sort((a, b) => b.start - a.start)[0];
+  box.hidden = !r || !!state.sel || !$("cellInfo").hidden;
+  if (box.hidden) return;
+  box.innerHTML = `<small class="k">${state.online || state.me === "Du" ? "Deine letzte Fahrt" : `Letzte Fahrt von ${esc(state.me)}`}, ${dfLong(r.start)}</small><h3>${esc(r.name)}</h3>${rideStats(r)}
+    <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="lastShow">Zeigen</button></div>`;
+  $("lastShow").onclick = () => { state.cell = null; state.rideInfo = r.id; state.sel = r; render(); drawCells(); drawRoutes(); drawPick(); fit([r]); };
+}
+function rankLi(x) {
+  return `<li class="${x.p === state.me ? "me" : ""}"><span>${x.rank}.</span>${avatar(x.p)}<span>${esc(x.p)}${x.p === state.me ? " (du)" : ""}</span><span>${x.n}</span></li>`;
+}
+function renderCell() { renderCellBox(); renderLast(); }
+function renderCellBox() {
   const box = $("cellInfo");
   if (state.rideInfo && !state.cell) { renderRideInfo(box); return; }
   if (!state.cell) { box.hidden = true; return; }
@@ -79,13 +141,13 @@ function renderCell() {
   if (state.view === "mine") {
     const ds = (state.visits.get(k) || new Map()).get(state.me);
     html += ds && ds.length
-      ? `<p class="own" style="color:${colorVar(state.me)}">Hier warst du an ${ds.length} ${ds.length === 1 ? "Tag" : "Tagen"}.</p><p class="meta">Zuerst am ${dfDay(ds[0])}${ds.length > 1 ? `, zuletzt am ${dfDay(ds[ds.length - 1])}` : ""}</p>`
+      ? `<p class="own">Hier warst du an ${ds.length} ${ds.length === 1 ? "Tag" : "Tagen"}.</p><p class="meta">Zuerst am ${dfDay(ds[0])}${ds.length > 1 ? `, zuletzt am ${dfDay(ds[ds.length - 1])}` : ""}</p>`
       : `<p>Hier warst du noch nicht.</p>`;
   } else if (!o) {
     html += `<p>Hier ist noch niemand gefahren.</p><p class="tip good">Frei: Mit einer Fahrt hier gehört es dir.</p>`;
   } else {
     const rows = standing(k), mineOwn = o.rider === state.me;
-    html += `<p class="own" style="color:${colorVar(o.rider)}">${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`}${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
+    html += `<p class="own">${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`}${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
       <p class="meta">${o.enclosed ? "Umschlossen" : "Erobert"} am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
       ${o.first ? `<p class="meta">Entdeckt von ${esc(o.first.rider)} am ${df(o.first.ride.start)}</p>` : ""}`;
     const shown = rows.slice(0, 2), meIdx = rows.findIndex(x => x.p === state.me);
@@ -116,27 +178,33 @@ function renderCell() {
 }
 function renderFights() {
   const panel = $("fightsPanel");
-  if (state.view === "mine") { panel.hidden = true; return; }
+  if (state.view === "mine") { panel.hidden = true; $("alarm").hidden = true; return; }
   panel.hidden = false;
   const hot = [], close = [];
   state.owners.forEach((o, k) => {
     const rows = standing(k);
-    if (o.rider === state.me) { const th = threats(k, rows); if (th.length) hot.push({ k, text: `${names(th)} auf den Fersen` }); }
+    if (o.rider === state.me) { const th = threats(k, rows); if (th.length) hot.push({ k, who: th, text: `${names(th)} ${th.length === 1 ? "braucht" : "brauchen"} noch 1 Fahrt` }); }
     else {
       const my = (rows.find(x => x.p === state.me) || { n: 0 }).n;
-      if (my > 0 && need(k, state.me, rows) === 1) close.push({ k, text: `gehört ${o.rider}` });
+      if (my > 0 && need(k, state.me, rows) === 1) close.push({ k, who: [o.rider], text: `Gehört ${o.rider}` });
     }
   });
-  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 6).map(x => `<li><span>Feld ${x.k.replace(",", " / ")} · ${esc(x.text)}</span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 6 ? `<li><span class="hint">und ${arr.length - 6} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
+  const ul = (arr, empty) => arr.length ? `<ul>${arr.slice(0, 4).map(x => `<li>${avatar(x.who[0])}<span><b>Feld ${x.k.replace(",", " / ")}</b><small>${esc(x.text)}</small></span><button type="button" data-cell="${x.k}">Zeigen</button></li>`).join("")}${arr.length > 4 ? `<li><span class="hint">und ${arr.length - 4} weitere</span></li>` : ""}</ul>` : `<p class="hint" style="margin:0">${empty}</p>`;
+  // Kurzfassung für die Übersicht am Handy: wer die meisten eigenen Felder bedroht
+  const by = new Map(); hot.forEach(x => x.who.forEach(p => by.set(p, (by.get(p) || 0) + 1)));
+  const top = [...by].sort((a, b) => b[1] - a[1])[0];
+  $("alarm").hidden = !top;
+  if (top) $("alarm").innerHTML = `${avatar(top[0])}<span><b>${esc(top[0])} ist dir auf den Fersen</b><small>${nf(top[1])} deiner Felder ${top[1] === 1 ? "ist" : "sind"} in Gefahr</small></span><button type="button" data-cell="${hot.find(x => x.who.includes(top[0])).k}">Zeigen</button>`;
   $("fights").className = "fights";
   $("fights").innerHTML = `<h3>Dir auf den Fersen (${hot.length})</h3>${ul(hot, "Keine deiner Felder ist gerade in Gefahr.")}
     <h3>Nur noch 1 Fahrt (${close.length})</h3>${ul(close, "Gerade kein Feld, das du mit einer Fahrt holen kannst.")}`;
 }
-$("fights").addEventListener("click", e => {
+["fights", "alarm"].forEach(id => $(id).addEventListener("click", e => {
   const b = e.target.closest("[data-cell]"); if (!b) return;
   const [q, r] = qrOf(b.dataset.cell), [cx, cy] = center(q, r), ll = unproj(cx, cy);
-  state.cell = [q, r]; map.setView(ll, Math.max(map.getZoom(), 14)); renderCell(); drawPick();
-});
+  if (state.sel) { state.sel = null; state.rideInfo = null; render(); drawCells(); drawRoutes(); }
+  toMap(); state.cell = [q, r]; centerOn(ll, Math.max(map.getZoom(), 14)); renderCell(); drawPick();
+}));
 function refresh() { recompute(); render(); drawAll(); }
 
 /* ---------- Upload ---------- */
@@ -147,7 +215,14 @@ function persist() {
   }));
   return save(STORE, ups);
 }
-function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : ""); }
+let toastT = null;
+function setMsg(text, cls) { const m = $("msg"); m.textContent = text; m.className = "msg" + (cls ? " " + cls : "");
+  // Steht die Meldung in einem Reiter, der gerade nicht offen ist, kurz unten einblenden
+  const t = $("toast"); clearTimeout(toastT);
+  t.hidden = !text || document.body.dataset.tab === "fahrten"; if (t.hidden) return;
+  t.textContent = text; t.className = "toast" + (cls ? " " + cls : "");
+  if (!/…$/.test(text)) toastT = setTimeout(() => { t.hidden = true; }, cls === "err" ? 10000 : 6000);
+}
 /* Fahrer-Auswahl: Dropdown mit vorhandenen Fahrer*innen und „Neue*r Fahrer*in …“ */
 function riderPicker(id, current, withApply) {
   const list = riders(); if (!list.includes(current)) list.push(current);
@@ -179,6 +254,7 @@ let pending = [];
    dann bei wenigen Fahrten die Einzel-Vorschau, bei vielen die Sammel-Übersicht zeigen. */
 let bulkMode = false;
 async function handleFiles(files) {
+  showTab("fahrten");
   pending = []; bulkMode = false;
   $("file").value = "";
   setMsg("Wird gelesen …");
@@ -263,7 +339,7 @@ async function confirmBulk(chosen) {
     const { ok, errors } = await uploadRidesOnline(rides, t => setMsg(t));
     closePending();
     await reloadOnline(false);
-    fit(state.rides.filter(r => r.rider === state.me));
+    toMap(); fit(state.rides.filter(r => r.rider === state.me));
     setMsg(`${ok} von ${rides.length} Fahrten gespeichert.` + (errors.length ? " Fehler: " + errors.join(" ") : ""), errors.length ? "err" : "good");
     return;
   }
@@ -271,7 +347,7 @@ async function confirmBulk(chosen) {
   closePending();
   const stored = persist();
   state.sel = null; state.cell = null;
-  refresh(); fit(rides);
+  refresh(); toMap(); fit(rides);
   setMsg(`${rides.length} Fahrten übernommen.` + (stored ? "" : " Achtung: Der Browser-Speicher ist voll, nach dem Neuladen sind sie weg. Melde dich an, um sie dauerhaft zu speichern."), stored ? "good" : "err");
 }
 function pendChips(pr, bike) {
@@ -295,12 +371,7 @@ function showPending() {
       : g.other ? `Laut ${src}: „${esc(pr.type)}“. Ist das wirklich eine Radfahrt?` : `In ${src === "der Datei" ? "der Datei" : "den Daten von " + src} steht keine Art der Fahrt.`;
     return `<div class="pend" data-i="${i}">
       <div class="pend-head"><b>${esc(pr.raw.name)}</b><small>${df(pr.preview.start)}</small></div>
-      <div class="pstats">
-        <div><b>${nf(st.km, 1)}</b><small>km</small></div>
-        <div><b>${nf(st.gain)}</b><small>hm</small></div>
-        <div><b>${st.hasTime ? nf(st.avg, 1) : "–"}</b><small>Ø km/h</small></div>
-        <div><b>${st.hasTime ? dur(st.moving) : "–"}</b><small>Fahrzeit</small></div>
-      </div>
+      ${rideStats(pr.preview)}
       <label class="field"><span>Art der Fahrt</span><select id="pBike${i}" class="p-bike${g.known ? "" : " need"}">${opts}</select></label>
       <p class="note${g.known ? "" : " warn"}">${note}</p>
       <div class="chips p-chips">${g.known ? pendChips(pr, g.bike) : ""}</div>
@@ -344,7 +415,7 @@ function confirmPending() {
   state.sel = null; state.cell = null;
   const stored = persist();
   followCat(added);
-  refresh(); fit(added);
+  refresh(); toMap(); fit(added);
   const okText = added.length === 1
     ? (one.stats.valid ? `„${one.name}“ für ${one.rider} gespeichert: ${nf(one.discovered)} Felder neu entdeckt, ${nf(one.captured)} anderen abgenommen.` : `„${one.name}“ gespeichert, aber nicht gewertet.`)
     : `${added.length} Fahrten gespeichert.`;
@@ -361,6 +432,7 @@ async function confirmPendingOnline() {
   await reloadOnline(false);
   const mine = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
   if (followCat(mine)) refresh();
+  if (ok) toMap();
   fit(mine);
   const one = mine[mine.length - 1];
   const okText = ok === 1 && one
@@ -400,7 +472,9 @@ $("rides").addEventListener("click", e => {
   const btn = e.target.closest("[data-act]"); if (!btn) return;
   const li = btn.closest(".ride"), ride = state.rides.find(r => r.id === li.dataset.id); if (!ride) return;
   if (btn.dataset.act === "sel") {
-    state.sel = state.sel === ride ? null : ride; render(); drawCells(); drawRoutes();
+    state.sel = state.sel === ride ? null : ride; state.cell = null; state.rideInfo = state.sel ? ride.id : null;
+    if (state.sel) toMap();
+    render(); drawCells(); drawRoutes(); drawPick();
     if (state.sel) fit([ride]);
   } else if (btn.dataset.act === "edit") {
     state.editId = ride.id; render();
@@ -466,13 +540,8 @@ function renderRideInfo(box) {
   const st = r.stats, cat = catOf(r), own = r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id);
   const chips = st.flags.map(f => `<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`).join("");
   box.innerHTML = `<h3><span>${esc(r.name)}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>
-    <p class="meta"><span class="who" style="color:${colorVar(r.rider)}">${esc(r.rider)}${r.rider === state.me ? " (du)" : ""}</span> · ${df(r.start)} · ${BIKES[r.bike || "road"]}${r.source === "sample" ? " · Beispiel" : ""}</p>
-    <div class="pstats">
-      <div><b>${nf(st.km, 1)}</b><small>km</small></div>
-      <div><b>${nf(st.gain)}</b><small>hm</small></div>
-      <div><b>${st.hasTime ? nf(st.avg, 1) : "–"}</b><small>Ø km/h</small></div>
-      <div><b>${st.hasTime && st.moving ? dur(st.moving) : "–"}</b><small>Fahrzeit</small></div>
-    </div>
+    <p class="meta"><span class="who">${esc(r.rider)}${r.rider === state.me ? " (du)" : ""}</span> · ${df(r.start)} · ${BIKES[r.bike || "road"]}${r.source === "sample" ? " · Beispiel" : ""}</p>
+    ${rideStats(r)}
     ${st.valid && CATS[cat] ? `<div class="rank-title">Im ${CATS[cat]}-Revier</div>
       <p>${nf(r.cells ? r.cells.size : 0)} Felder befahren · ${nf(r.discovered || 0)} neu entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</p>` : ""}
     ${chips ? `<div class="chips" style="margin-top:6px">${chips}</div>` : ""}
@@ -481,7 +550,7 @@ function renderRideInfo(box) {
   $("cellX").onclick = () => { state.rideInfo = null; state.sel = null; render(); drawCells(); drawRoutes(); };
   $("riFit").onclick = () => fit([r]);
   if ($("riEdit")) $("riEdit").onclick = () => {
-    state.editId = r.id; render();
+    state.editId = r.id; showTab("fahrten"); render();
     const li = document.querySelector(`.ride[data-id="${CSS.escape(r.id)}"]`);
     if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); const el = $("eBike"); if (el) el.focus({ preventScroll: true }); }
   };

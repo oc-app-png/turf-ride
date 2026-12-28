@@ -19,7 +19,7 @@ function acctLinkError() {
   const text = /otp_expired|expired/i.test(code + desc) ? "Der Anmelde-Link ist abgelaufen oder wurde schon benutzt. Fordere unten einen neuen an."
     : /access_denied/i.test(code) ? "Die Anmeldung wurde abgebrochen oder abgelehnt. Bitte versuch es noch einmal."
     : "Die Anmeldung hat nicht geklappt" + (desc ? ": " + desc.replace(/\+/g, " ") : ".");
-  setAcctMsg(text, "err");
+  setAcctMsg(text, "err"); showTab("du");
   try { history.replaceState(null, "", location.pathname); } catch {}
 }
 async function acctInit() {
@@ -116,6 +116,7 @@ function applyModeUI() {
 
 /* ---------- Konto-Kasten ---------- */
 function acctRender() {
+  renderDemoBar();
   const box = $("acct");
   if (acctStage === "off") return;
   if (acctStage === "loading") { box.innerHTML = `<p class="hint" style="margin:0">Einen Moment …</p>`; return; }

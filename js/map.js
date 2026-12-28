@@ -18,7 +18,10 @@ const bases = {
   })
 };
 const baseNames = { "CyclOSM (Radkarte)": bases.cyclosm, "OpenTopoMap (Höhenlinien)": bases.topo };
-L.control.layers(baseNames, null, { position: "topright", collapsed: $("map").clientWidth < 760 }).addTo(map);
+L.control.layers(baseNames, null, { position: "bottomright", collapsed: true }).addTo(map);
+/* Knöpfe „Mein Standort“ und „Alle“ stehen mit in der Leiste unten rechts */
+const MapBtns = L.Control.extend({ onAdd() { const el = $("mapBtns"); L.DomEvent.disableClickPropagation(el); return el; } });
+new MapBtns({ position: "bottomright" }).addTo(map);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank">Leaflet</a>');
 
 // Hinweis, falls Kartenbilder nicht laden
@@ -30,7 +33,7 @@ Object.entries(bases).forEach(([key, layer]) => {
     const st = tileStat.get(layer); st.err++;
     if (st.ok === 0 && st.err >= 6 && map.hasLayer(layer)) {
       const other = key === "cyclosm" ? "OpenTopoMap" : "CyclOSM";
-      $("tileWarn").innerHTML = `<p><b>Die Karte lädt gerade nicht.</b></p><p>Probier oben rechts ${other}. Wenn du die Datei direkt vom Computer geöffnet hast, kann der Kartendienst das blockieren; über eine Webadresse (z. B. GitHub Pages) klappt es.</p>`;
+      $("tileWarn").innerHTML = `<p><b>Die Karte lädt gerade nicht.</b></p><p>Probier über das Ebenen-Symbol unten rechts ${other}. Wenn du die Datei direkt vom Computer geöffnet hast, kann der Kartendienst das blockieren; über eine Webadresse (z. B. GitHub Pages) klappt es.</p>`;
       $("tileWarn").hidden = false;
     }
   });
@@ -147,12 +150,20 @@ map.on("click", e => {
   state.cell = state.cell && state.cell[0] === c[0] && state.cell[1] === c[1] ? null : c;
   renderCell(); drawPick();
 });
+const isPhone = () => window.innerWidth <= 920;
+const leftPad = () => isPhone() ? 0 : $("side").getBoundingClientRect().right;
+/* Ort in die Mitte des sichtbaren Teils der Karte setzen */
+function centerOn(ll, zoom) {
+  const pt = map.project(L.latLng(ll), zoom).subtract([leftPad() / 2, 0]);
+  map.setView(map.unproject(pt, zoom), zoom);
+}
 function fit(list) {
   list = (list && list.length ? list : active()).filter(r => r.bounds);
   if (!list.length) return;
   const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
   list.forEach(r => b.extend(r.bounds));
-  map.fitBounds(b, { paddingTopLeft: [20, 90], paddingBottomRight: [50, 30] });
+  // Am Computer liegt links die schwebende Karte über der Landkarte
+  map.fitBounds(b, { paddingTopLeft: [leftPad() + 20, isPhone() ? 120 : 90], paddingBottomRight: [isPhone() ? 30 : 70, 40] });
 }
 
 /* Mauszeiger zur Hand, wenn er über einer Strecke steht (nur mit Maus) */
@@ -182,7 +193,7 @@ function locateMe({ quiet = false, zoom = null } = {}) {
   if (!quiet) setMsg("Standort wird bestimmt …");
   navigator.geolocation.getCurrentPosition(pos => {
     const ll = [pos.coords.latitude, pos.coords.longitude];
-    map.setView(ll, zoom || Math.max(map.getZoom(), 13));
+    centerOn(ll, zoom || Math.max(map.getZoom(), 13));
     if (locMarker) locMarker.setLatLng(ll);
     else locMarker = L.circleMarker(ll, { pane: "pick", radius: 7, color: "#ffffff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1, interactive: false }).addTo(map);
     if (!quiet) setMsg("");
