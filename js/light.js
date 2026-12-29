@@ -1,22 +1,21 @@
 /* Turf Ride · light.js — Helle Karte (OpenFreeMap, Stil „Bright“) über MapLibre und Kartenbilder für kleine Karten.
-   MapLibre wird erst geladen, wenn es gebraucht wird. Klappt das nicht (kein WebGL, Dienst nicht erreichbar),
+   MapLibre (liegt in lib/) wird erst geladen, wenn es gebraucht wird. Klappt das nicht (kein WebGL, Dienst nicht erreichbar),
    springt die Hauptkarte auf CyclOSM um und die kleinen Karten bleiben ohne Kartenbild.
    Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich. */
 "use strict";
 
 const LIGHT_STYLE = "https://tiles.openfreemap.org/styles/bright";
 const LIGHT_ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a>, Kartendaten: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>-Mitwirkende';
-const CDN = "https://cdn.jsdelivr.net/npm/";
 const addScript = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Nicht geladen: " + src)); document.head.appendChild(s); });
 let lightP = null;
 /* Bibliothek und Kartenstil laden; Ortsnamen auf Deutsch, wo es sie gibt, sonst in der Landessprache */
 function lightReady() {
   if (!lightP) lightP = (async () => {
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = CDN + "maplibre-gl@5.24.2/dist/maplibre-gl.css"; document.head.appendChild(css);
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "lib/maplibre-gl-5.24.2/maplibre-gl.css"; document.head.appendChild(css);
     const style = fetch(LIGHT_STYLE).then(r => { if (!r.ok) throw new Error("Kartenstil: " + r.status); return r.text(); });
     style.catch(() => {});
-    await addScript(CDN + "maplibre-gl@5.24.2/dist/maplibre-gl.js");
-    await addScript(CDN + "@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js");
+    await addScript("lib/maplibre-gl-5.24.2/maplibre-gl.js");
+    await addScript("lib/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js");
     return (await style).replaceAll('"name_en"', '"name:de"');
   })().catch(e => { lightP = null; throw e; });
   return lightP;

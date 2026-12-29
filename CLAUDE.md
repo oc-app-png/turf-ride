@@ -5,7 +5,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Stand
 
 - Prototyp ohne Build-Schritt: `index.html` (Seitenaufbau), `css/style.css`, Skripte unter `js/`.
-- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `light` → `map` → `orte/index` → `places` → (supabase-js 2.118.0 von jsDelivr) → `importer` → `intervals` → `backend` → `ui` → `after` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
+- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `light` → `map` → `orte/index` → `places` → (supabase-js 2.118.0 aus `lib/`) → `importer` → `intervals` → `backend` → `ui` → `after` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
   - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `importer.js` FIT-Leser, ZIP-Leser (Garmin-Export), `importFiles` · `intervals.js` Fahrten über intervals.icu holen · `backend.js` Server-Zugriff (Supabase, über `window.TR_MOCK_BACKEND` für Tests ersetzbar) · `ui.js` Oberfläche und Bedienung · `account.js` Konto-Kasten, Online-Modus, Einladungen, Übernahme lokaler Fahrten, Konto löschen · `main.js` Start
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
 - **Zwei Modi:** Ohne Anmeldung läuft die **Demo** wie bisher (Beispielfahrten, Fahrten im `localStorage`, Testmodus). Mit Anmeldung und Einladung läuft der **Online-Modus** mit Supabase: gemeinsame Karte, Fahrten in der Datenbank.
@@ -22,14 +22,15 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - **Handy** (bis 920 px): Karte oben, Übersicht darunter (Höhe wird gemessen: `--sheet`), Menü unten. Feld- und Fahrt-Kasten legen sich über die Übersicht. „Zeigen“ springt zurück zur Karte (`toMap()`).
 - Personen haben einen runden Buchstaben in ihrer Farbe (`avatar()` in `state.js`, Farben `--p1…6`, Schrift darauf `--i1…6`).
 - `setMsg` blendet die Meldung kurz unten ein (`#toast`), wenn der Reiter „Fahrten“ nicht offen ist.
-- **Helle Karte** (`light.js`, Standard): OpenFreeMap, Stil „Bright“, über MapLibre 5.24.2 und `@maplibre/maplibre-gl-leaflet` 0.1.4 (jsDelivr, erst bei Bedarf geladen). Ortsnamen deutsch, wo vorhanden. Klappt das Laden nicht, springt die Karte auf CyclOSM um, die gespeicherte Wahl bleibt. Kartenwahl steht in den Einstellungen als `karte` (früher `base`; nur OpenTopoMap wird von dort übernommen).
+- **Helle Karte** (`light.js`, Standard): OpenFreeMap, Stil „Bright“, über MapLibre 5.24.2 und `@maplibre/maplibre-gl-leaflet` 0.1.4 (aus `lib/`, erst bei Bedarf geladen). Ortsnamen deutsch, wo vorhanden. Klappt das Laden nicht, springt die Karte auf CyclOSM um, die gespeicherte Wahl bleibt. Kartenwahl steht in den Einstellungen als `karte` (früher `base`; nur OpenTopoMap wird von dort übernommen).
 - **Kleine Karten** in der Fahrtenliste (`after.js`): Strecke und Felder als SVG, dahinter ein Kartenbild aus einer unsichtbaren MapLibre-Karte (`snapshot()`, nacheinander, nur für sichtbare Einträge, nur bei heller Karte).
 - **Nach der Fahrt** (`openAfter()`): erscheint nach dem Hochladen einer einzelnen Fahrt und bei „Zeigen“ nach dem automatischen Abruf. Wichtigstes Ergebnis groß, darunter wer wie viele Felder verliert (`r.stolen` aus `recompute`). **Teilen** erzeugt ein Bild im Browser (1080 × 1350), ohne Namen von Mitspieler*innen und nur mit dem sichtbaren Teil der Strecke; am Handy über das Teilen-Menü, sonst als Download.
 - **Ortsnamen** (`places.js`): „2,3 km nördlich von Gauting“ statt „Feld 12 / 34“. Orte aus GeoNames (CC BY 4.0) liegen in `js/orte/` (nur Europa, 5°-Kacheln, erzeugt mit `tools/orte.js`), kein fremder Dienst wird gefragt. Ohne Ort im Umkreis von 20 km bleibt die Feldnummer.
 
 ## Technik
 
-- Karte: Leaflet 1.9.4 von cdnjs. Kartenstile: Hell (OpenFreeMap, Standard), CyclOSM und OpenTopoMap, umschaltbar.
+- **Fremde Programmteile und Schrift liegen im Repo unter `lib/`** (unverändert aus npm bzw. Google Fonts, mit Lizenzdateien, Versionsnummer im Ordnernamen). Nichts mehr von cdnjs, jsDelivr oder Google Fonts laden: Datenschutz. Bei einem Update neuen Ordner anlegen und Pfade in `index.html` bzw. `js/light.js` ändern.
+- Karte: Leaflet 1.9.4. Kartenstile: Hell (OpenFreeMap, Standard), CyclOSM und OpenTopoMap, umschaltbar.
 - Raster: eigenes Sechseck-Raster (pointy-top, axiale Koordinaten) in Web-Mercator-Einheiten. Kantenlänge wählbar 250 m, 500 m (Standard) oder 1 km, umgerechnet über `cos(latRef)`. Später durch H3 ersetzen.
 - `localStorage`-Schlüssel: `rr-rides-v1` (hochgeladene Fahrten), `rr-prefs-v2` (Einstellungen). Bei inkompatiblen Änderungen Versionsnummer erhöhen.
 - Beispielfahrten werden im Code erzeugt (`makeSample`), sind ausgedacht und folgen keinen Straßen. Sie sind als „Beispiel“ markiert und abschaltbar.
@@ -72,7 +73,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Arbeitsweise
 
 - **Bei jeder Änderung am Aussehen den Skill „frontend-design“ benutzen** (Wunsch des Besitzers, vor dem Gestalten laden: `frontend-design:frontend-design`). Er kommt aus einem Plugin und liegt nicht im Repo; fehlt er in einer Sitzung, dem Besitzer kurz Bescheid geben. Der Entwurf „Turf Ride: neuer Look“ und Wünsche des Besitzers haben Vorrang vor dem Skill.
-- Änderungen vor dem Hochladen testen: Playwright mit einer lokalen Kopie von Leaflet (`npm i leaflet@1.9.4`), weil die Cloud-Umgebung cdnjs und die Kartenserver nicht erreicht. Dafür die Seite samt `js/` und `css/` in einen Testordner kopieren und die Leaflet-Adressen auf die lokale Kopie umbiegen. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. `tiles.openfreemap.org` ist in der Umgebung freigegeben, die helle Karte lässt sich also echt testen; CyclOSM und OpenTopoMap kann nur der Besitzer über GitHub Pages prüfen.
+- Änderungen vor dem Hochladen testen: Playwright. Dafür die Seite samt `js/`, `css/` und `lib/` in einen Testordner kopieren. Testfahrten (Linie, Runde, Querfahrt) mit einem kleinen Python-Skript als GPX erzeugen. `tiles.openfreemap.org` ist in der Umgebung freigegeben, die helle Karte lässt sich also echt testen; CyclOSM und OpenTopoMap kann nur der Besitzer über GitHub Pages prüfen.
 - Echte GPX-Dateien des Besitzers enthalten Wohnorte: **niemals ins Repo** legen.
 - Nach jeder Änderung **vorher `python3 tools/version.py` ausführen** (setzt „Stand …“ unten im Reiter „Du“ und die `?v=`-Kennungen an CSS und Skripten, damit Browser und der GitHub-Pages-Zwischenspeicher sicher neu laden), dann auf `main` pushen. Der Besitzer lädt mit Strg + F5 neu und kann am „Stand“ prüfen, ob die neue Version läuft.
 
@@ -92,7 +93,8 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Google-Anmeldung vom Besitzer am 28.12.2026 erfolgreich getestet, landet im selben Konto wie der E-Mail-Link.
 - **Supabase pausiert kostenlose Projekte nach etwa 7 Tagen ohne Nutzung** (passiert am 10.12.2026). Dagegen fragt `.github/workflows/datenbank-wach.yml` täglich über `tools/datenbank-wach.sh` kurz ab (keine Garantie). GitHub schaltet geplante Aufgaben ab, wenn im Repo 60 Tage nichts passiert. Wieder starten: Supabase-Dashboard → Turf-Ride → „Resume project“.
 - Antwortet der Server nicht (`providers()` gibt `null`), zeigt der Konto-Kasten „Server gerade nicht erreichbar“ mit „Nochmal versuchen“ (Zustand `down`). Der Einladungscode wird nur verlangt, wenn wirklich kein Profil da ist.
-- Vor breiterem Teilen: Datenschutzerklärung, ggf. Impressum.
+- Vor breiterem Teilen: Datenschutzerklärung (Entwurf liegt beim Besitzer, noch nicht veröffentlicht), ggf. Impressum.
+- **Garmin direkt:** Garmin hat das Connect Developer Program im Oktober 2026 wieder geöffnet, Stufe „Starter“ laut DC Rainmaker kostenlos bis 1.000 Personen, nur neue Fahrten. Antwortentwurf für das Formular liegt beim Besitzer; Pflichtfeld ist ein Link zur Datenschutzerklärung. Privatzone kann „Aus“ sein: nie behaupten, Wohnorte seien nie sichtbar.
 - **Original-GPX wird nicht gespeichert** (Entscheidung des Besitzers). Gespeichert: sichtbare Abschnitte nach der Privatzone mit Zeit, km, hm, Tempo, Datum, Name, Art. Folge: Privatzone nachträglich nur vergrößerbar, Höhenmeter nicht nachberechenbar; Ausweg ist erneutes Hochladen. Gleiche Startzeit = dieselbe Fahrt, die alte Version wird ersetzt (`unique (user_id, started_at)`). Mittelweg (volle Strecke privat, ohne Gesundheitsdaten) später möglich.
 - Schema-Änderungen für schon eingerichtete Datenbanken liegen unter `supabase/migrations/` und müssen vom Besitzer im SQL Editor ausgeführt werden (002: Art „Alltag“ erlauben).
 - Schema liegt in `supabase/schema.sql` (Profile, private Einstellungen mit Zufallswert, Einladungen, Fahrten, Zugriffsregeln, `join_with_invite`, `delete_my_account`). Mit lokalem PostgreSQL 16 und nachgebauter Supabase-Anmeldung getestet.
@@ -126,7 +128,7 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 ## Ideen für später
 
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
-- Automatischer Import neuer Garmin-Fahrten: offizielles Connect Developer Program ist nur für Firmen, braucht Freigabe, wohl mit Gebühren; die neue Personal API ist nur für den Eigengebrauch erlaubt. Strava-API ist ungeeignet, weil Daten seit 11/2024 nur der Person selbst gezeigt werden dürfen. Stand: FIT/ZIP-Import und intervals.icu als Ersatz.
+- Automatischer Import neuer Garmin-Fahrten: siehe „Garmin direkt“ oben; die Personal API ist nur für den Eigengebrauch erlaubt. Strava-API ist ungeeignet, weil Daten seit 11/2024 nur der Person selbst gezeigt werden dürfen. Stand: FIT/ZIP-Import und intervals.icu als Ersatz.
 - H3 als weltweit einheitliches Raster
 - Platzhirsch-Titel („Gehört dir seit 43 Tagen“)
 - Echte App für iOS und Android (z. B. React Native oder Flutter)
