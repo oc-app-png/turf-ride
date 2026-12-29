@@ -117,6 +117,12 @@ Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (
 - Jedes Feld hat eine Personen-Rangliste und eine Team-Rangliste. Kartenansicht umschaltbar: **Ich / Team / Meine Karte**.
 - Persönliche Team-Statistiken: Anzahl Gruppenfahrten, eigener Beitrag zum Team-Revier, häufigste*r Mitfahrer*in.
 
+### Duelle (vorgemerkt, 29.12.2026)
+- Idee von INTVL („Local battles“): Nimmt eine Person einer anderen Felder ab, entsteht daraus ein Duell zwischen den beiden, z. B. „Du gegen …, diesen Monat: 14 zu 9 Felder abgenommen“. Grundlage ist `r.stolen` aus `recompute`. Einzelheiten (Zeitraum, Anzeige) sind noch offen.
+
+### Sechsecke bleiben (29.12.2026)
+- Keine freien Formen entlang der Straßen wie bei INTVL: Nur mit festen Feldern lässt sich pro Feld zählen, wer wie oft da war.
+
 ## Ideen für später
 
 - Konten und eine gemeinsame Karte für alle (z. B. Supabase mit PostGIS)
