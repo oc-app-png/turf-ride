@@ -87,9 +87,9 @@ function cellStyle() {
 }
 function drawCells() {
   gCells.clearLayers();
-  const sel = state.sel, focus = sel || afterRide(), groups = new Map();
+  const sel = state.sel, duel = state.duel, focus = sel || afterRide(), groups = new Map();
   const add = (k, q, r, rider, enclosed) => {
-    const inner = !!focus && !!focus.inner && focus.inner.has(k) && rider === focus.rider, dim = !!sel && !inner && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "") + (inner ? "|i" : "");
+    const inner = !!focus && !!focus.inner && focus.inner.has(k) && rider === focus.rider, dim = duel ? !duel.cells.has(k) : !!sel && !inner && !(sel.cells && sel.cells.has(k)), key = rider + (dim ? "|d" : "") + (enclosed ? "|e" : "") + (inner ? "|i" : "");
     if (!groups.has(key)) groups.set(key, { rider, dim, enclosed, inner, polys: [] });
     groups.get(key).polys.push(hexLatLngs(q, r, .97));
   };
@@ -99,7 +99,7 @@ function drawCells() {
   groups.forEach(g => {
     const c = colorOf(g.rider);
     L.polygon(g.polys, { renderer: rend.cells, color: c, weight: g.dim ? 1 : g.enclosed ? cs.encWeight : cs.weight, opacity: g.dim ? DIM.cellLine : g.enclosed ? cs.encLine : cs.line,
-      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.inner ? Math.max(INNER, g.enclosed ? cs.encFill : cs.fill) : g.enclosed ? cs.encFill : cs.fill, interactive: false }).addTo(gCells);
+      dashArray: g.enclosed ? "2 5" : null, fillColor: c, fillOpacity: g.dim ? DIM.cellFill : g.inner || duel ? Math.max(INNER, g.enclosed ? cs.encFill : cs.fill) : g.enclosed ? cs.encFill : cs.fill, interactive: false }).addTo(gCells);
   });
 }
 function drawRoutes() {
@@ -107,7 +107,7 @@ function drawRoutes() {
   const act = active().filter(r => state.view !== "mine" || r.rider === state.me), ordered = state.sel ? act.filter(r => r !== state.sel).concat(state.sel) : act;
   ordered.forEach(r => {
     if (!r.segs.length) return;
-    const dim = !!state.sel && r !== state.sel;
+    const dim = !!state.duel || (!!state.sel && r !== state.sel);
     if (!r.stats.valid) {
       L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: 2.5, opacity: dim ? DIM.line : .9, dashArray: "6 6", interactive: false }).addTo(gRoutes);
       return;
@@ -174,9 +174,12 @@ function fit(list) {
   if (!list.length) return;
   const b = L.latLngBounds(list[0].bounds.getSouthWest(), list[0].bounds.getNorthEast());
   list.forEach(r => b.extend(r.bounds));
+  fitTo(b);
+}
+function fitTo(b, maxZoom) {
   // Am Computer liegt links die schwebende Karte über der Landkarte
   const after = !$("after").hidden;   // „Nach der Fahrt“: am Computer rechts daneben, am Handy ohne Knöpfe oben
-  map.fitBounds(b, { paddingTopLeft: [(after && !isPhone() ? $("after").getBoundingClientRect().right : leftPad()) + 20, isPhone() ? (after ? 30 : 120) : 90], paddingBottomRight: [isPhone() ? 30 : 70, 40] });
+  map.fitBounds(b, { paddingTopLeft: [(after && !isPhone() ? $("after").getBoundingClientRect().right : leftPad()) + 20, isPhone() ? (after ? 30 : 120) : 90], paddingBottomRight: [isPhone() ? 30 : 70, 40], maxZoom });
 }
 
 /* Mauszeiger zur Hand, wenn er über einer Strecke steht (nur mit Maus) */

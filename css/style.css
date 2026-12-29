@@ -191,6 +191,33 @@ body[data-tab="karte"] .t-karte { display: flex }
 .fights .avatar { width: 30px; height: 30px; font-size: 12px }
 .fights li button { border: 0; background: none; font-weight: 700; min-height: 44px; padding: 0 4px 0 12px }
 
+/* Duelle: Zeile mit Spielstand und einem Seil in den Farben der beiden */
+.duels .hint, .stag .hint { margin: 0 0 6px }
+.duels h3 { font-size: .85rem; color: var(--muted); margin: 14px 0 2px; font-weight: 600 }
+.duels ul { list-style: none; margin: 0 -10px; padding: 0 }
+.duels li button { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; width: 100%; border: 0; background: none; border-radius: 18px; padding: 10px; text-align: left; line-height: 1.25 }
+.duels li button:hover { background: var(--bg) }
+.duels li button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
+.duels .nm, .stag .nm { min-width: 0; overflow-wrap: anywhere }
+.duels .nm b, .stag .nm b { display: block; font-weight: 650 }
+.duels .nm small, .stag .nm small { display: block; font-size: 14px; color: var(--muted) }
+.score { font-style: italic; font-weight: 800; font-stretch: 88%; letter-spacing: -.02em; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap }
+.score i { font-size: 16px; font-weight: 700; letter-spacing: 0 }
+.rope { grid-column: 1 / -1; display: flex; gap: 3px; height: 8px }
+.rope { border-radius: 4px; overflow: hidden }
+
+/* Platzhirsch */
+.stag-title { display: flex; align-items: center; gap: 8px }
+.stag-title svg { width: 30px; height: 30px; flex: none }
+.hirsch svg { width: 66%; height: 66%; display: block }
+.cell .own .hirsch { width: 32px; height: 32px }
+.stag ol { list-style: none; margin: 0; padding: 0 }
+.stag li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 60px; padding: 5px 0; line-height: 1.25 }
+.stag .days { font-size: 14px; color: var(--muted) }
+.stag .days b { display: block; font-style: italic; font-weight: 800; font-stretch: 88%; letter-spacing: -.02em; font-size: 30px; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums }
+.stag li button { border: 0; background: none; font-weight: 700; min-height: 44px; padding: 0 4px 0 6px }
+.alarm.calm { background: var(--bg) } .alarm.calm small { color: var(--muted) }
+
 /* Fahrten */
 .rides { list-style: none; margin: 0; padding: 0 }
 .ride { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 10px; min-width: 0 }

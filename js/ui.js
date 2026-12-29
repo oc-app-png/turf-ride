@@ -68,13 +68,20 @@ function render() {
   miniMaps();
 
   const bar = $("selBar");
-  if (state.sel) {
+  if (state.sel || state.view === "mine") state.duel = null;
+  if (state.duel) {
+    bar.innerHTML = `<span>Duell mit ${esc(state.duel.who)}, ${monthName(state.duel.month)}</span><button type="button" id="selClear">Alle zeigen</button>`;
+    bar.hidden = false;
+    $("selClear").onclick = () => { state.duel = null; render(); drawCells(); drawRoutes(); };
+  } else if (state.sel) {
     bar.innerHTML = `<span>Hervorgehoben: „${esc(state.sel.name)}“</span><button type="button" id="selClear">Alle zeigen</button>`;
     bar.hidden = false;
     $("selClear").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); };
   } else bar.hidden = true;
   renderMe();
   renderFights();
+  renderDuels();
+  renderStag();
   renderCell();
 }
 /* Datum mit Wochentag; das Jahr nur, wenn es nicht das laufende ist */
@@ -124,7 +131,7 @@ function renderDemoBar() {
 /* Letzte eigene Fahrt unten links in der Karte (nur am Computer) */
 function renderLast() {
   const box = $("lastRide"), r = active().filter(x => x.rider === state.me).sort((a, b) => b.start - a.start)[0];
-  box.hidden = !r || !!state.sel || !$("cellInfo").hidden || !$("after").hidden;
+  box.hidden = !r || !!state.sel || !!state.duel || !$("cellInfo").hidden || !$("after").hidden;
   if (box.hidden) return;
   box.innerHTML = `<small class="k">${state.online || state.me === "Du" ? "Deine letzte Fahrt" : `Letzte Fahrt von ${esc(state.me)}`}, ${dfLong(r.start)}</small><h3>${esc(r.name)}</h3>${rideStats(r)}
     <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="lastShow">Zeigen</button></div>`;
@@ -149,7 +156,7 @@ function renderCellBox() {
     html += `<p>Hier ist noch niemand gefahren.</p><p class="tip good">Frei: Mit einer Fahrt hier gehört es dir.</p>`;
   } else {
     const rows = standing(k), mineOwn = o.rider === state.me;
-    html += `<p class="own">${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`}${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
+    html += `<p class="own">${hirsch(o.rider)}<span>${mineOwn ? "Gehört dir" : `Gehört ${esc(o.rider)}`} ${heldText(o)}</span>${o.enclosed ? `<span class="tag-enc">umschlossen</span>` : ""}</p>
       <p class="meta">${o.enclosed ? "Umschlossen" : "Erobert"} am ${df(o.since.start)} mit „${esc(o.since.name)}“</p>
       ${o.first ? `<p class="meta">Entdeckt von ${esc(o.first.rider)} am ${df(o.first.ride.start)}</p>` : ""}`;
     const shown = rows.slice(0, 2), meIdx = rows.findIndex(x => x.p === state.me);
@@ -201,10 +208,10 @@ function renderFights() {
   $("fights").innerHTML = `<h3>Dir auf den Fersen (${hot.length})</h3>${ul(hot, "Keine deiner Felder ist gerade in Gefahr.")}
     <h3>Nur noch 1 Fahrt (${close.length})</h3>${ul(close, "Gerade kein Feld, das du mit einer Fahrt holen kannst.")}`;
 }
-["fights", "alarm"].forEach(id => $(id).addEventListener("click", e => {
+["fights", "alarm", "stag"].forEach(id => $(id).addEventListener("click", e => {
   const b = e.target.closest("[data-cell]"); if (!b) return;
   const [q, r] = qrOf(b.dataset.cell), [cx, cy] = center(q, r), ll = unproj(cx, cy);
-  if (state.sel) { state.sel = null; state.rideInfo = null; render(); drawCells(); drawRoutes(); }
+  if (state.sel || state.duel) { state.sel = null; state.duel = null; state.rideInfo = null; render(); drawCells(); drawRoutes(); }
   toMap(); state.cell = [q, r]; centerOn(ll, Math.max(map.getZoom(), 14)); renderCell(); drawPick();
 }));
 function refresh() { recompute(); render(); drawAll(); }
@@ -448,7 +455,7 @@ async function confirmPendingOnline() {
 function setMe(v) {
   v = (v || "").trim() || "Du";
   if (v === state.me) { render(); return; }
-  state.me = v; savePrefs(); render(); drawAll();
+  state.me = v; state.duel = null; savePrefs(); render(); drawAll();
   setMsg(`Du spielst jetzt als ${v}.`);
 }
 $("file").addEventListener("change", e => handleFiles([...e.target.files]));
@@ -521,7 +528,7 @@ $("rides").addEventListener("click", e => {
     persist(); state.cell = null; refresh(); setMsg(`„${ride.name}“ gelöscht.`);
   }
 });
-$("zFit").onclick = () => { state.sel = null; render(); drawCells(); drawRoutes(); fit(); };
+$("zFit").onclick = () => { state.sel = null; state.duel = null; render(); drawCells(); drawRoutes(); fit(); };
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
 /* Revier wechseln (Rennrad / Gravel / MTB) */
 function setCat(cat) {

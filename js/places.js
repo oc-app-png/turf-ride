@@ -7,7 +7,7 @@
 const orte = new Map(), orteLaden = new Set();
 function orteDa(id, list) {
   orte.set(id, list); orteLaden.delete(id);
-  if (!orteLaden.size) { renderFights(); renderCell(); }
+  if (!orteLaden.size) { renderFights(); renderStag(); renderCell(); }
 }
 /* Dateien rund um einen Punkt; fehlende werden nachgeladen. null, solange noch etwas fehlt. */
 function orteUm(lat, lon) {

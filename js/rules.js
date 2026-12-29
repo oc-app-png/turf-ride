@@ -94,7 +94,8 @@ function recompute() {
   const give = (k, o, p) => { if (o.rider) ownedSet(o.rider).delete(k); o.rider = p; ownedSet(p).add(k); };
   act.forEach(r => { applyPrivacy(r); if (!r.cells || r.cellsS !== state.s) { r.cells = cellsOf(r); r.cellsS = state.s; } });
   act.forEach(r => { r.newCells = r.captured = r.discovered = r.enclosedGain = 0; r.stolen = new Map(); r.inner = new Set(); });
-  const steal = (r, from) => r.stolen.set(from, (r.stolen.get(from) || 0) + 1);
+  // duels: jeder Besitzwechsel einzeln (für die Duelle, siehe duell.js)
+  const duels = [], steal = (r, from, k) => { r.stolen.set(from, (r.stolen.get(from) || 0) + 1); duels.push({ k, by: r.rider, from, t: r.start }); };
   act.filter(r => r.stats.valid).sort((a, b) => a.start - b.start).forEach(r => {
     const p = r.rider, d = dayNum(r.start);
     if (!disc.has(p)) disc.set(p, new Set());
@@ -114,19 +115,19 @@ function recompute() {
       if (o.rider === p) { o.enclosed = false; return; }
       const mine = countIn(days, d);
       let others = 0; vm.forEach((ds, who) => { if (who !== p) others = Math.max(others, countIn(ds, d)); });
-      if (o.enclosed || mine > others) { steal(r, o.rider); give(k, o, p); o.since = r; o.enclosed = false; r.captured++; }
+      if (o.enclosed || mine > others) { steal(r, o.rider, k); give(k, o, p); o.since = r; o.enclosed = false; r.captured++; }
     });
     if (state.enclose !== "off") {
       const walls = new Set([...r.cells, ...zoneCells(r)]);
       enclosedBy(walls, walls).forEach(k => {
         let o = owners.get(k);
         if (!o) { const [q, rr] = qrOf(k); o = { q, r: rr, rider: null, since: r, first: null, enclosed: true }; owners.set(k, o); give(k, o, p); r.enclosedGain++; }
-        else if (o.rider !== p && state.enclose === "all") { steal(r, o.rider); give(k, o, p); o.since = r; o.enclosed = true; r.enclosedGain++; }
+        else if (o.rider !== p && state.enclose === "all") { steal(r, o.rider, k); give(k, o, p); o.since = r; o.enclosed = true; r.enclosedGain++; }
         if (o.rider === p) r.inner.add(k);   // umrundet und danach im eigenen Besitz: wird bei der Fahrt markiert
       });
     }
   });
-  state.owners = owners; state.disc = disc; state.visits = visits;
+  state.owners = owners; state.disc = disc; state.visits = visits; state.duels = duels; state.duel = null;
   state.largest = new Map([...ownedBy].map(([p, set]) => [p, largestPatch(set)]));
   if (state.sel && !act.includes(state.sel)) state.sel = null;
 }

@@ -69,7 +69,7 @@ function rideResult(r) {
 }
 function openAfter(r) {
   if (!r) return;
-  afterId = r.id; state.cell = null; state.rideInfo = null; state.sel = null;
+  afterId = r.id; state.cell = null; state.rideInfo = null; state.sel = null; state.duel = null;
   toMap(); render(); drawCells(); drawRoutes(); drawPick();
   requestAnimationFrame(() => { measureSheet(); map.invalidateSize({ animate: false }); fit([r]); });
   sharePrepare(r);
