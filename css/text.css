@@ -1,0 +1,45 @@
+/* Turf Ride · Textseiten (Datenschutz, Nutzungsregeln). Farben und Schrift kommen aus style.css. */
+html:has(body.tx) { height: auto; scroll-behavior: smooth }
+body.tx { height: auto; overflow: visible; background: var(--surface); font-size: 17px; line-height: 1.55 }
+.tx a { color: var(--link); text-underline-offset: 3px }
+.tx-top, .tx main { max-width: 1060px; margin: 0 auto; padding: 0 28px }
+.tx-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px }
+.tx-top .brand { color: var(--ink); text-decoration: none; padding: 8px 0; white-space: nowrap }
+.tx-top nav { display: flex; gap: 22px }
+.tx-top nav a { padding: 10px 0; font-weight: 650 }
+.tx h1 { margin: 5vh 0 28px; font-style: italic; font-weight: 800; font-stretch: 88%; letter-spacing: -.03em; font-size: clamp(33px, 9.4vw, 92px); line-height: .95 }
+.tx-kurz { background: var(--accent); color: var(--accent-ink); border-radius: 28px; padding: 30px 36px 32px; margin: 0 0 56px }
+.tx-kurz h2 { margin: 0 0 12px; font-size: 1.05rem; font-weight: 700 }
+.tx-kurz ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 1.22rem; line-height: 1.38; font-weight: 550; max-width: 46em }
+.tx-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 60px; align-items: start }
+.tx-toc { position: sticky; top: 24px; font-size: .92rem }
+.tx-toc ol { margin: 0; padding: 0 0 0 1.7em; display: grid; gap: 2px; color: var(--muted) }
+.tx-toc a { display: block; padding: 4px 0; color: var(--ink); text-decoration: none }
+.tx-toc a:hover { text-decoration: underline }
+.tx-text { max-width: 68ch }
+.tx-text section { scroll-margin-top: 20px; margin-bottom: 44px }
+.tx-text h2 { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.2; font-weight: 750; letter-spacing: -.01em; hyphens: auto }
+.tx-text h2 span { color: var(--link); font-style: italic; font-weight: 800; margin-right: .15em }
+.tx-text p { margin: 0 0 14px }
+.tx-text ul { margin: 0 0 14px; padding-left: 1.2em; display: grid; gap: 5px }
+.tx-text p + ul { margin-top: -6px }
+.tx-text table { width: 100%; border-collapse: collapse; margin: 4px 0 18px; font-size: .95rem; line-height: 1.4 }
+.tx-text th, .tx-text td { text-align: left; vertical-align: top; padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line) }
+.tx-text thead th { color: var(--muted); font-weight: 500 }
+.tx-back { margin: 0 0 64px !important }
+.tx-back .btn { display: inline-flex; align-items: center; color: var(--accent-ink); text-decoration: none }
+@media (max-width: 920px) {
+  .tx-top, .tx main { padding-left: 20px; padding-right: 20px }
+  .tx-top { padding-top: 10px; padding-bottom: 10px } .tx-top .brand { font-size: 24px } .tx-top nav { gap: 16px } .tx-top nav a { font-size: .95rem }
+  .tx h1 { margin: 20px 0 20px }
+  .tx-kurz { margin: 0 -8px 36px; border-radius: 24px; padding: 22px 22px 24px } .tx-kurz ul { font-size: 1.08rem }
+  .tx-body { display: block } .tx-toc { display: none }
+}
+@media (max-width: 560px) {
+  .tx-text thead { display: none }
+  .tx-text tr { display: block; padding: 11px 0; border-bottom: 1px solid var(--line) }
+  .tx-text tbody th, .tx-text td { display: block; padding: 0; border: 0 }
+  .tx-text td::before { content: attr(data-l) ": "; color: var(--muted) }
+}
+@media (prefers-reduced-motion: reduce) { html:has(body.tx) { scroll-behavior: auto } }
+@media print { .tx-top nav, .tx-toc, .tx-back { display: none } .tx-body { display: block } .tx-kurz { background: none; color: inherit; border: 1px solid } }

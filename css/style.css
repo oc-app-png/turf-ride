@@ -249,6 +249,7 @@ body[data-tab="karte"] .t-karte { display: flex }
 .rpick .new-row { display: flex; gap: 6px } .rpick .new-row input { flex: 1 1 auto }
 .tm-intro { margin: 0 0 12px }
 .empty { color: var(--muted); font-size: .92rem; margin: 0 }
+.legal { display: flex; gap: 20px; margin: 0 0 4px } .legal a { color: var(--link); font-size: .92rem; text-underline-offset: 3px; padding: 8px 0 }
 .version { color: var(--muted); font-size: .8rem; margin: 0 } .version a { color: inherit }
 
 /* Hochladen */
@@ -283,6 +284,10 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
 
 /* Konto */
 .acct-who { margin: 0 0 12px }
+.check.agree { align-items: flex-start; font-size: .95rem; padding: 6px 0 } .check.agree input { width: 22px; height: 22px; margin: 0 }
+.acct a { color: var(--link); text-underline-offset: 3px }
+.agree-h { margin: 0 0 10px; font-size: 1.35rem; line-height: 1.15; font-weight: 750; letter-spacing: -.01em }
+.agree-ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px }
 .acct form, .stack { display: grid; gap: 10px }
 .acct .or { text-align: center; color: var(--muted); font-size: .85rem; margin: 8px 0 }
 .acct details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px }
@@ -320,7 +325,7 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
 .gate-art { position: fixed; inset: 0 }
 .gate-art svg { width: 100%; height: 100%; display: block }
 .gate-card { position: absolute; left: var(--gap); top: var(--gap); width: var(--panel); min-height: calc(100% - 2 * var(--gap)); background: var(--surface); border-radius: 28px; box-shadow: var(--shadow); padding: 22px 28px 24px; display: flex; flex-direction: column; gap: 26px }
-.gate-card .version { margin-top: auto }
+.gate-foot { margin-top: auto }
 .gate-intro { display: none; margin-top: 4vh }
 .gate[data-stage="out"] .gate-intro { display: block }
 .gate-intro h1 { margin: 0 0 16px; font-style: italic; font-weight: 800; font-stretch: 88%; letter-spacing: -.025em; font-size: 58px; line-height: .94 }

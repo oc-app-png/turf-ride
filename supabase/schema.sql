@@ -75,15 +75,24 @@ revoke all on function public.strip_track_times() from public, anon, authenticat
 create trigger rides_strip_track_times before insert or update of track on public.rides
   for each row execute function public.strip_track_times();
 
+-- Zustimmung zu den Nutzungsregeln: welche Fassung, wann (Zeitpunkt und Person setzt die Datenbank)
+create table public.rule_consents (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  version text not null check (char_length(version) between 1 and 20),
+  accepted_at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+
 -- ---------- Zugriffsrechte ----------
 -- Ausdrücklich vergeben, damit das Schema auch ohne „Grant API access to new tables automatically“ funktioniert.
 -- Nicht angemeldete Besucher*innen (anon) bekommen gar nichts, angemeldete nur, was die Regeln unten erlauben.
 
-revoke all on public.profiles, public.private_settings, public.invites, public.rides from anon, authenticated;
+revoke all on public.profiles, public.private_settings, public.invites, public.rides, public.rule_consents from anon, authenticated;
 grant select, update (display_name) on public.profiles to authenticated;
 grant select, update (privacy_m) on public.private_settings to authenticated;
 grant select, insert (code, created_by) on public.invites to authenticated;
 grant select, insert, update, delete on public.rides to authenticated;
+grant select, insert (version) on public.rule_consents to authenticated;
 
 -- ---------- Hilfsfunktion ----------
 
@@ -98,6 +107,7 @@ alter table public.profiles enable row level security;
 alter table public.private_settings enable row level security;
 alter table public.invites enable row level security;
 alter table public.rides enable row level security;
+alter table public.rule_consents enable row level security;
 
 create policy "Mitglieder sehen alle Profile" on public.profiles
   for select to authenticated using (public.is_member());
@@ -122,6 +132,11 @@ create policy "Eigene Fahrten ändern" on public.rides
   for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "Eigene Fahrten löschen" on public.rides
   for delete to authenticated using (user_id = auth.uid());
+
+create policy "Eigene Zustimmungen lesen" on public.rule_consents
+  for select to authenticated using (user_id = auth.uid());
+create policy "Selbst zustimmen" on public.rule_consents
+  for insert to authenticated with check (user_id = auth.uid() and public.is_member());
 
 -- ---------- Beitreten mit Einladungscode ----------
 

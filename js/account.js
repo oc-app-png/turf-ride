@@ -5,6 +5,18 @@
    die Reihenfolge der <script>-Tags in index.html ist wichtig. */
 "use strict";
 
+/* Fassung der Nutzungsregeln (texte/nutzungsregeln.md). Nur bei wesentlichen Änderungen erhöhen: Dann müssen alle neu zustimmen. */
+const REGELN_FASSUNG = "2026-12-30";
+const REGELN_LINK = '<a href="nutzungsregeln.html" target="_blank" rel="noopener">Nutzungsregeln</a>', DATEN_LINK = '<a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>';
+const agreeBox = `<label class="check agree"><input type="checkbox" id="acctAgree"><span>Ich bin mindestens 16 Jahre alt und stimme den ${REGELN_LINK} zu.</span></label>
+        <p class="hint" style="margin:0">Was mit deinen Daten passiert, steht in der ${DATEN_LINK}.</p>`;
+/* true, wenn das Häkchen gesetzt ist; sonst Hinweis */
+function agreeOk() {
+  if ($("acctAgree").checked) return true;
+  setAcctMsg("Bitte setz das Häkchen. Ohne Zustimmung kannst du nicht mitspielen.", "err"); $("acctAgree").focus(); return false;
+}
+let acctOldRules = false;   // hat einer früheren Fassung zugestimmt
+
 let acctSeq = 0, acctStage = "loading", acctDeleteAsk = false, acctInvites = null;
 const GOOGLE_ICON = '<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 
@@ -57,8 +69,9 @@ async function acctOnUser(u) {
     if (seq !== acctSeq) return;
     acctDown = false;
     if (!prof) { acctStage = "join"; acctRender(); return; }
-    const st = await backend.settings(u.id);
+    const [st, agreed] = await Promise.all([backend.settings(u.id), backend.agreements(u.id)]);
     if (seq !== acctSeq) return;
+    if (!agreed.includes(REGELN_FASSUNG)) { acctOldRules = agreed.length > 0; acctStage = "agree"; acctRender(); return; }
     state.account = { id: u.id, email: u.email, name: prof.display_name, salt: st.salt, privacy: st.privacy_m };
     await goOnline();
   } catch (e) {
@@ -160,6 +173,7 @@ function acctRender() {
         <p class="hint" style="margin:0">Letzter Schritt: Turf Ride ist gerade nur auf Einladung. Gib den Einladungscode ein, den du von einer Person bekommen hast, die schon mitspielt (nicht aus der E-Mail), und wähle einen Namen, unter dem dich die anderen sehen.</p>
         <label class="field"><span>Einladungscode</span><input type="text" id="acctCode" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <label class="field"><span>Anzeigename</span><input type="text" id="acctName" autocomplete="nickname" maxlength="30"></label>
+        ${agreeBox}
         <button type="submit" class="btn primary full">Beitreten</button>
       </form>
       <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="acctOut">Abmelden</button></div>`;
@@ -168,11 +182,42 @@ function acctRender() {
       const code = $("acctCode").value.trim(), name = $("acctName").value.trim();
       if (!code) { setAcctMsg("Bitte gib deinen Einladungscode ein.", "err"); $("acctCode").focus(); return; }
       if (name.length < 2 || name.length > 30) { setAcctMsg("Der Anzeigename muss 2 bis 30 Zeichen lang sein.", "err"); $("acctName").focus(); return; }
+      if (!agreeOk()) return;
       setAcctMsg("Einen Moment …");
-      try { await backend.join(code, name); setAcctMsg(`Willkommen bei Turf Ride, ${name}!`, "good"); state.authUser = null; acctOnUser(await backend.session()); }
+      try {
+        await backend.join(code, name);
+        // Klappt das Speichern der Zustimmung nicht, fragt der nächste Schritt noch einmal danach
+        try { await backend.agree(REGELN_FASSUNG); } catch (err) { console.warn("Zustimmung nicht gespeichert:", err.message); }
+        setAcctMsg(`Willkommen bei Turf Ride, ${name}!`, "good"); state.authUser = null; acctOnUser(await backend.session());
+      }
       catch (err) { setAcctMsg(err.message, "err"); }
     });
     $("acctOut").onclick = acctSignOut;
+    return;
+  }
+  if (acctStage === "agree") {
+    const u = state.authUser;
+    box.innerHTML = `
+      <h2 class="agree-h">${acctOldRules ? "Die Nutzungsregeln haben sich geändert" : "Bevor es weitergeht"}</h2>
+      <form id="acctAgreeForm" class="stack" novalidate>
+        <p style="margin:0">${acctOldRules ? "Bitte lies die neue Fassung und stimme ihr zu." : "Turf Ride hat jetzt Nutzungsregeln. Das Wichtigste daraus:"}</p>
+        ${acctOldRules ? "" : `<ul class="agree-ul"><li>Sicherheit geht immer vor. Kein Feld ist ein Risiko wert.</li><li>Lade nur eigene, echte Fahrten hoch.</li><li>Was du von anderen siehst, bleibt in der Gruppe.</li></ul>`}
+        ${agreeBox}
+        <button type="submit" class="btn primary full">Zustimmen und weiterspielen</button>
+      </form>
+      <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="acctOut">Abmelden</button></div>
+      <details${acctDeleteAsk ? " open" : ""}><summary>Nicht einverstanden?</summary>
+        ${acctDeleteAsk ? deleteAsk("alle deine Fahrten")
+        : `<p class="hint">Dann kannst du dein Konto löschen. Dein Profil und alle deine Fahrten werden dabei entfernt.</p><button type="button" class="btn small danger" id="acctDel">Konto löschen …</button>`}
+      </details>`;
+    $("acctAgreeForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!agreeOk()) return;
+      setAcctMsg("Einen Moment …");
+      try { await backend.agree(REGELN_FASSUNG); if (state.authUser !== u) return; setAcctMsg(""); state.authUser = null; acctOnUser(u); }
+      catch (err) { setAcctMsg(err.message, "err"); }
+    });
+    $("acctOut").onclick = acctSignOut; bindDelete(u.id);
     return;
   }
   // Mitglied
@@ -190,8 +235,7 @@ function acctRender() {
     </details>
     <details${acctDeleteAsk ? " open" : ""}><summary>Konto löschen</summary>
       ${acctDeleteAsk
-        ? `<p class="hint" style="color:var(--bad)">Wirklich löschen? Dein Profil und alle ${state.rides.filter(r => r.rider === a.name).length} Fahrten werden sofort und endgültig entfernt.</p>
-           <div class="actions"><button type="button" class="btn small danger" id="acctDelYes">Ja, endgültig löschen</button><button type="button" class="btn small" id="acctDelNo">Abbrechen</button></div>`
+        ? deleteAsk(`alle ${state.rides.filter(r => r.rider === a.name).length} Fahrten`)
         : `<p class="hint">Löscht dein Profil und alle deine Fahrten. Deine Felder werden danach neu verteilt.</p><button type="button" class="btn small danger" id="acctDel">Konto löschen …</button>`}
     </details>`;
   $("acctOut").onclick = acctSignOut;
@@ -209,15 +253,20 @@ function acctRender() {
     try { navigator.clipboard.writeText(code).then(done, () => setAcctMsg(`Code zum Kopieren: ${code}`)); } catch { setAcctMsg(`Code zum Kopieren: ${code}`); }
   });
   box.querySelectorAll("[data-import]").forEach(b => b.onclick = () => acctImport(b.dataset.import));
+  bindDelete(a.id);
+}
+const deleteAsk = what => `<p class="hint" style="color:var(--bad)">Wirklich löschen? Dein Profil und ${what} werden sofort und endgültig entfernt.</p>
+           <div class="actions"><button type="button" class="btn small danger" id="acctDelYes">Ja, endgültig löschen</button><button type="button" class="btn small" id="acctDelNo">Abbrechen</button></div>`;
+function bindDelete(uid) {
   if ($("acctDel")) $("acctDel").onclick = () => { acctDeleteAsk = true; acctRender(); };
   if ($("acctDelNo")) $("acctDelNo").onclick = () => { acctDeleteAsk = false; acctRender(); };
   if ($("acctDelYes")) $("acctDelYes").onclick = async () => {
     setAcctMsg("Wird gelöscht …");
-    try { await backend.deleteAccount(); icuForget(a.id); acctDeleteAsk = false; setAcctMsg("Dein Konto und alle deine Fahrten wurden gelöscht.", "good"); }
+    try { await backend.deleteAccount(); icuForget(uid); acctDeleteAsk = false; setAcctMsg("Dein Konto und alle deine Fahrten wurden gelöscht.", "good"); }
     catch (err) { setAcctMsg(err.message, "err"); }
   };
 }
-async function acctSignOut() { setAcctMsg(""); await backend.signOut(); acctOnUser(null); }
+async function acctSignOut() { setAcctMsg(""); acctDeleteAsk = false; await backend.signOut(); acctOnUser(null); }
 
 /* ---------- Hochladen in die Datenbank ---------- */
 async function uploadRidesOnline(rides, progress) {

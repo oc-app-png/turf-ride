@@ -126,6 +126,7 @@ if (window.ResizeObserver) {
 function renderDemoBar() {
   const box = $("demoBar"), t = {
     out: ["Du siehst die Demo.", "Anmelden"], join: ["Fast geschafft: Dein Einladungscode fehlt noch.", "Eingeben"],
+    agree: ["Bitte stimme den Nutzungsregeln zu, um weiterzuspielen.", "Ansehen"],
     down: ["Server gerade nicht erreichbar. Du siehst die Demo.", "Mehr dazu"] }[acctStage];
   box.hidden = !t;
   if (t) box.innerHTML = `<span>${t[0]}</span><button type="button" data-tab="du">${t[1]}</button>`;

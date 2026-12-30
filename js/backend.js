@@ -47,6 +47,9 @@ const backend = window.TR_MOCK_BACKEND || (() => {
     async setPrivacy(uid, m) { must(await sb.from("private_settings").update({ privacy_m: m }).eq("user_id", uid)); },
     async rename(uid, name) { must(await sb.from("profiles").update({ display_name: name }).eq("id", uid)); },
     async join(code, name) { must(await sb.rpc("join_with_invite", { invite_code: code, name })); },
+    /* Zustimmung zu den Nutzungsregeln: welche Fassungen schon bestätigt sind, und eine neue bestätigen */
+    async agreements(uid) { return must(await sb.from("rule_consents").select("version").eq("user_id", uid)).map(r => r.version); },
+    async agree(version) { const r = await sb.from("rule_consents").insert({ version }); if (r.error && r.error.code !== "23505") throw backendError(r.error); },
     async createInvite(uid) { const d = must(await sb.from("invites").insert({ created_by: uid }).select("code").single()); return d.code; },
     async myInvites(uid) { return must(await sb.from("invites").select("code, used_by, created_at").eq("created_by", uid).order("created_at", { ascending: false })); },
     async loadAll() {
