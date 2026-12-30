@@ -12,7 +12,7 @@ import { promisify } from "util";
 const run = promisify(execFile), Pbf = P.PbfReader || P.default, Z = 14, N = 2 ** Z, repo = process.argv[2];
 
 /* Die Runde sucht sich ihren Weg nahe an dieser Ellipse um Sendling (Mitte und Halbachsen in Bildpunkten) */
-const OVAL = [940, 455, 245, 268];
+const OVAL = [936, 446, 196, 208];
 const MITTE = [11.5388, 48.1176], BILD = [936, 440], S = 75, RE = 6378137, RAD = Math.PI / 180;
 const merc = ([lon, lat]) => [lon * RAD * RE, Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2)) * RE];
 const s = 500 / Math.cos(MITTE[1] * RAD), k = S / s, M0 = merc(MITTE);
@@ -36,11 +36,11 @@ while (jobs.length) await Promise.all(jobs.splice(0, 12).map(async ([x, y]) => {
   each("water", (p, g) => { if (["lake", "river"].includes(p.class) && p.brunnel !== "tunnel") into(water, 60)(g); });
   each("landcover", (p, g) => { if (p.class === "wood") into(wood, 250)(g); if (p.class === "grass") into(green, 250)(g); });
   each("transportation", (p, g) => {
-    if (p.brunnel === "tunnel") return;
+    const unten = p.brunnel === "tunnel";   // Unterführungen zählen für die Runde, werden aber nicht gezeichnet
     const k = ["motorway", "trunk", "primary", "secondary"].includes(p.class) ? "big" : p.class === "tertiary" ? "mid" : p.class === "rail" && !p.service ? "rail" : null;
-    if (k && !p.ramp) lines(g).forEach(l => { const r = l.map(px); if (seen(r)) roads[k].push(r); });
+    if (k && !p.ramp && !unten) lines(g).forEach(l => { const r = l.map(px); if (seen(r)) roads[k].push(r); });
     const cost = { primary: 1.3, secondary: 1.05, tertiary: 1, minor: 1.05, path: 1.15, track: 1.2 }[p.class];
-    if (cost && p.subclass !== "steps") lines(g).forEach(l => net.push([cost, l.map(px), p.brunnel === "bridge"]));
+    if (cost && p.subclass !== "steps") lines(g).forEach(l => net.push([cost, l.map(px), unten || p.brunnel === "bridge"]));
   });
 }));
 
@@ -96,7 +96,7 @@ const off = ([x, y]) => { const [a, b, c, d] = OVAL, r = Math.hypot((x - a) / c,
 const idx = p => { const a = Math.round(p[0] / G), b = Math.round(p[1] / G); for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = node.get((a + i) + "," + (b + j)); if (n != null) return n; } node.set(a + "," + b, pos.length); pos.push(p); adj.push([]); return pos.length - 1; };
 const link = (a, b, c) => { if (a === b) return; const d = Math.hypot(pos[a][0] - pos[b][0], pos[a][1] - pos[b][1]) * c * (1 + (off([(pos[a][0] + pos[b][0]) / 2, (pos[a][1] + pos[b][1]) / 2]) / 22) ** 2); adj[a].push([b, d]); adj[b].push([a, d]); };
 /* In den Kacheln fehlt an vielen Kreuzungen der gemeinsame Stützpunkt. Darum jedes Stück dort teilen, wo ein anderes es
-   berührt (bis 0,5 Einheiten, rund 3 m) oder kreuzt; Brücken nur an ihren Enden. */
+   berührt (bis 0,5 Einheiten, rund 3 m) oder kreuzt; Brücken und Unterführungen nur an ihren Enden. */
 const C = 12, bins = new Map(), segs = [];
 net.forEach(([c, l, bridge], n) => { for (let i = 1; i < l.length; i++) {
   const a = l[i - 1], b = l[i]; if (off(a) > 130 && off(b) > 130) continue;
@@ -145,9 +145,14 @@ const slim = (p, e) => {
 const join = ls => { const o = ls.map(l => l.slice()); for (let i = 0; i < o.length; i++) for (let j = 0; j < o.length; j++) { if (i === j) continue; const a = o[i].at(-1), b = o[j][0]; if (Math.abs(a[0] - b[0]) < .5 && Math.abs(a[1] - b[1]) < .5) { o[i].push(...o[j].slice(1)); o.splice(j, 1); if (j < i) i--; j = -1; } } return o; };
 const len = l => l.reduce((s, p, i) => i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0, 0);
 const path = (ls, e, close) => [...new Set(ls.map(l => { let [x, y] = [0, 0], d = ""; slim(l, e).forEach((p, i, all) => { if (close && i === all.length - 1) return; const [a, b] = p.map(Math.round); if (i && a === x && b === y) return; d += i ? (i === 1 ? "l" : a - x < 0 ? "" : " ") + (a - x) + (b - y < 0 ? "" : " ") + (b - y) : `M${a} ${b}`; [x, y] = [a, b]; }); return d + (close ? "Z" : ""); }))].join("");
+/* Runde beruhigen: nicht jede Ecke der Straßen, sondern ein weicher Bogen (gleitendes Mittel über rund 500 m, rundherum) */
+const even = []; { const l = [...ring, ring[0]].map(i => pos[i]), step = len(l) / 240; let need = 0; for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; need < d; need += step) even.push([a[0] + (b[0] - a[0]) * need / d, a[1] + (b[1] - a[1]) * need / d]); need -= d; } }
+const E = even.length, WEICH = 76 / (len([...ring, ring[0]].map(i => pos[i])) / 240);
+let soft = even.map((_, i) => { let x = 0, y = 0, w = 0; for (let j = -E / 2 | 0; j < E / 2; j++) { const g = Math.exp(-.5 * (j / (WEICH / 2)) ** 2), p = even[(i + j + 2 * E) % E]; x += p[0] * g; y += p[1] * g; w += g; } return [x / w, y / w]; });
+soft = slim([...soft, soft[0]], .15);
 const K = {
   hex: hex0,
-  runde: slim([...ring, ring[0]].map(i => pos[i]), .8).map(p => p.map(v => +v.toFixed(1))),
+  runde: soft.map(p => p.map(v => +v.toFixed(1))),
   wood: path(wood, 1.6, true), green: path(green, 1.6, true), water: path(water, .8, true),
   fern: {
     stadt: path(far.city, 4, true), wald: path(far.wood, 16, true), see: path(far.water, 5, true),
@@ -162,6 +167,6 @@ const START_KARTE = {
 ${Object.entries(K).map(([n, v]) => ` ${n}: ${JSON.stringify(v)}`).join(",\n")}
 };
 `);
-const L = len([...ring, ring[0]].map(i => pos[i])), xs = K.runde.map(p => p[0]), ys = K.runde.map(p => p[1]);
+const L = len(soft), xs = K.runde.map(p => p[0]), ys = K.runde.map(p => p[1]);
 console.log("Runde:", (L / 150).toFixed(1), "km,", K.runde.length, "Punkte, Bild", Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys));
 console.log(Object.fromEntries(Object.entries(K).map(([k, v]) => [k, JSON.stringify(v).length])));
