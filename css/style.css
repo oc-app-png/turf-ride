@@ -331,18 +331,18 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
 .gate-intro h1 { margin: 0 0 16px; font-style: italic; font-weight: 800; font-stretch: 88%; letter-spacing: -.025em; font-size: 58px; line-height: .94 }
 .gate-intro p { margin: 0 }
 @media (min-width: 921px) and (max-height: 780px) { .gate-card { gap: 18px } .gate-intro { margin-top: 0 } .gate-intro h1 { font-size: 44px; margin-bottom: 10px } }
-.ga-water, .ga-road, .ga-line, .ga-grid { fill: none; stroke-linecap: round; stroke-linejoin: round }
-.ga-water { stroke: #8fc1da; stroke-width: 7 } .ga-water.thin { stroke-width: 3.5 } .ga-lake { fill: #8fc1da }
-.ga-road { stroke: #fff; stroke-width: 4.5; opacity: .9 }
-.ga-grid { stroke: #2c3742; stroke-width: .8; opacity: .2 }
-.ga-them { fill: var(--p2); fill-opacity: .34; stroke: var(--p2); stroke-width: 1.4 }
-.ga-mine { fill: var(--p1); fill-opacity: .36; stroke: var(--p1); stroke-width: 1.6 }
-.ga-inner { fill: var(--p1); fill-opacity: .15; stroke: var(--p1); stroke-width: 1; stroke-opacity: .5; stroke-dasharray: 2 5 }
-.ga-line { stroke: var(--p1); stroke-width: 5.5 } .ga-line.halo { stroke: #fff; stroke-width: 11 }
+.ga-road, .ga-rail, .ga-line, .ga-grid, .ga-glow, .ga-flash { fill: none; stroke-linecap: round; stroke-linejoin: round }
+.ga-green { fill: #d3e2c6 } .ga-wood { fill: #c3d8b6 } .ga-lake { fill: #8fc1da }
+.ga-road { stroke: #fff; stroke-width: 5 } .ga-road.mid { stroke-width: 3 } .ga-rail { stroke: #b9c0bb; stroke-width: 1.6 }
+.ga-grid { stroke: #2c3742; stroke-width: 1; opacity: .22 }
+.ga-them { fill: var(--p2); fill-opacity: .3; stroke: var(--p2); stroke-width: 2 }
+.ga-mine { fill: var(--p1); fill-opacity: .3; stroke: var(--p1); stroke-width: 2.2 }
+.ga-inner { fill: var(--p1); fill-opacity: .16; stroke: var(--p1); stroke-width: 1.4; stroke-opacity: .6; stroke-dasharray: 3 7 }
+.ga-line { stroke: var(--p1); stroke-width: calc(6px * var(--big)) } .ga-line.halo { stroke: #fff; stroke-width: calc(12px * var(--big)) }
 .ga-them.lost { opacity: 0 }
-.ga-ort, .ga-muc text { fill: #26313a; stroke: #eef2e8; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; font-weight: 600; font-size: 17px }
-.ga-muc text { font-size: 30px; font-weight: 800; font-style: italic; font-stretch: 88%; letter-spacing: -.02em; stroke-width: 6 }
-.ga-muc path { fill: #26313a; stroke: #eef2e8; stroke-width: 5; stroke-linejoin: round; paint-order: stroke }
+/* Leuchten, wenn sich die Runde schließt: kurz hell, danach bleibt ein ruhiger Schein */
+.ga-glow { stroke: #3d7bff; stroke-width: calc(34px * var(--big)); filter: blur(13px); opacity: .6 }
+.ga-flash { stroke: #fff; stroke-width: calc(9px * var(--big)); opacity: 0 }
 .ga-rider { offset-rotate: 0deg; offset-distance: 100% }
 .ga-rider circle { fill: var(--p1); stroke: #fff; stroke-width: 4 } .ga-rider path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 @media (prefers-reduced-motion: no-preference) {
@@ -350,10 +350,14 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
   .ga-rider { animation: ga-ride 6s linear .5s both }
   .ga-mine { animation: ga-in .25s ease-out var(--d) both }
   .ga-them.lost { animation: ga-in .25s ease-out var(--d) reverse both }
-  .ga-inner { animation: ga-in .7s ease-out 6.5s both }
+  .ga-inner { animation: ga-in .5s ease-out 6.5s both }
+  .ga-glow { animation: ga-glow 1.8s ease-out 6.5s both }
+  .ga-flash { animation: ga-flash .9s ease-out 6.5s both }
 }
 @keyframes ga-draw { from { stroke-dashoffset: var(--len) } to { stroke-dashoffset: 0 } }
 @keyframes ga-ride { from { offset-distance: 0% } to { offset-distance: 100% } }
+@keyframes ga-glow { from { opacity: 0 } 18% { opacity: 1 } 45% { opacity: 1 } to { opacity: .55 } }
+@keyframes ga-flash { from { opacity: 0 } 25% { opacity: .95 } to { opacity: 0 } }
 @keyframes ga-in { from { opacity: 0 } to { opacity: 1 } }
 
 /* ---------- Handy ---------- */
