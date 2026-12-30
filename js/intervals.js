@@ -5,25 +5,36 @@
    die Reihenfolge der <script>-Tags in index.html ist wichtig. */
 "use strict";
 
+/* Die Verbindung gehört zum Konto, nicht zum Browser: Jedes Konto hat seinen eigenen Eintrag. Sonst würden Fahrten
+   im falschen Konto landen, wenn sich am selben Gerät jemand anderes anmeldet. Ohne Anmeldung (Demo) gilt „:demo“. */
 const ICU_STORE = "tr-icu-v1";
+const icuOwner = () => state.online && state.account ? state.account.id : "demo";
+const icuKeyOf = owner => ICU_STORE + ":" + owner;
 const ICU_API = "https://intervals.icu/api/v1";
 // Radfahrten mit GPS; VirtualRide (Rolle, Zwift) hat keine Strecke
 // „Ride“ trennt nicht zwischen Rennrad und Alltag; das entscheidet guessBike über den Namen („…Rennradfahren“)
 const ICU_TYPES = { Ride: "cycling", GravelRide: "gravel_cycling", MountainBikeRide: "mountain_biking", EBikeRide: "e_bike", EMountainBikeRide: "e_bike" };
 let icuOpen = false, icuBusy = false;
 
-const icuLoad = () => { const v = load(ICU_STORE, null); return v && v.key ? v : null; };
-const icuForget = () => { try { localStorage.removeItem(ICU_STORE); } catch {} };
+const icuLoad = (owner = icuOwner()) => { const v = load(icuKeyOf(owner), null); return v && v.key ? v : null; };
+const icuSave = (c, owner = icuOwner()) => save(icuKeyOf(owner), c);
+const icuForget = (owner = icuOwner()) => { try { localStorage.removeItem(icuKeyOf(owner)); } catch {} };
+/* Verbindung aus der Zeit vor den getrennten Einträgen einmalig dem Konto geben, das sich als Erstes anmeldet */
+function icuAdopt() {
+  const old = load(ICU_STORE, null); if (!old || !state.online) return;
+  if (old.key && !icuLoad()) { icuSave(old); if (!icuLoad()) return; }
+  try { localStorage.removeItem(ICU_STORE); } catch {}
+}
 const isoDay = t => new Date(t).toISOString().slice(0, 10);
 /* Bewusst ausgelassene Fahrten (in der Übersicht nicht angehakt) merken, damit sie nicht jedes Mal wieder kommen */
 /* Übernommene Fahrten merken, damit ihre Strecke nicht bei jedem Abruf neu geladen wird */
 function icuMarkKnown(ids) {
   const c = icuLoad(); if (!c || !ids.length) return;
-  c.known = [...new Set((c.known || []).concat(ids))]; save(ICU_STORE, c);
+  c.known = [...new Set((c.known || []).concat(ids))]; icuSave(c);
 }
 function icuIgnore(ids) {
   const c = icuLoad(); if (!c || !ids.length) return;
-  c.ignored = [...new Set((c.ignored || []).concat(ids))]; save(ICU_STORE, c);
+  c.ignored = [...new Set((c.ignored || []).concat(ids))]; icuSave(c);
 }
 
 /* Bei „zu vielen Anfragen“, Serverfehlern oder Verbindungsabbruch kurz warten und bis zu 3-mal neu versuchen. */
@@ -52,12 +63,12 @@ function icuRender() {
   if (c) {
     box.innerHTML = `
       <p class="icu-head"><b>intervals.icu</b> <span class="live">verbunden</span></p>
-      <p class="hint" style="margin:0">Konto ${esc(c.id)} · Radfahrten ab ${df(Date.parse(c.since))}. Der Schlüssel ist nur in diesem Browser gespeichert.</p>
+      <p class="hint" style="margin:0">Konto ${esc(c.id)} · Radfahrten ab ${df(Date.parse(c.since))}. Der Schlüssel ist nur in diesem Browser gespeichert${state.online ? " und gilt nur für dein Turf-Ride-Konto. Er bleibt nach dem Abmelden hier, bis du auf „Trennen“ klickst" : ""}.</p>
       <p class="hint" style="margin:0">${state.online ? `Neue Rennrad-, Gravel- und MTB-Fahrten werden automatisch übernommen, solange Turf Ride geöffnet ist${c.checked ? ` (zuletzt geprüft ${new Date(c.checked).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr)` : ""}. Alltagsfahrten holst du über „Neue Fahrten holen“.` : "Melde dich an, damit neue Fahrten automatisch übernommen werden."}</p>
       <div class="actions"><button type="button" class="btn small primary" id="icuSync"${icuBusy ? " disabled" : ""}>Neue Fahrten holen</button><button type="button" class="btn small" id="icuOff">Trennen</button></div>
       ${(c.ignored || []).length ? `<button type="button" class="linkbtn" id="icuUnignore">${c.ignored.length} ausgelassene Fahrten wieder anbieten</button>` : ""}`;
     $("icuSync").onclick = () => icuSync();
-    if ($("icuUnignore")) $("icuUnignore").onclick = () => { const cc = icuLoad(); cc.ignored = []; save(ICU_STORE, cc); icuSync(); };
+    if ($("icuUnignore")) $("icuUnignore").onclick = () => { const cc = icuLoad(); cc.ignored = []; icuSave(cc); icuSync(); };
     $("icuOff").onclick = () => { icuForget(); icuOpen = false; icuRender(); setMsg("Verbindung zu intervals.icu getrennt. Der Schlüssel wurde aus diesem Browser gelöscht."); };
     return;
   }
@@ -77,9 +88,11 @@ function icuRender() {
     const key = $("icuKey").value.trim(), since = $("icuSince").value || yearAgo;
     if (key.length < 10) { setMsg("Bitte füge den API-Schlüssel von intervals.icu ein.", "err"); $("icuKey").focus(); return; }
     setMsg("Verbindung wird geprüft …");
+    const owner = icuOwner();
     try {
       const ath = await icuFetch("/athlete/0", key);
-      save(ICU_STORE, { key, id: ath.id || "", since });
+      if (owner !== icuOwner()) return;   // inzwischen ab- oder umgemeldet
+      icuSave({ key, id: ath.id || "", since });
       icuOpen = false; icuRender();
       await icuSync();
     } catch (err) { setMsg(err.message, "err"); }
@@ -90,8 +103,10 @@ function icuRender() {
 /* Neue Radfahrten bei intervals.icu einsammeln. Vorhandene und ausgelassene werden vor dem Laden der Strecke aussortiert.
    auto = true: nur Rennrad, Gravel und MTB (Alltag und E-Bike werden gar nicht erst geladen), ohne Meldungen. */
 async function icuCollect(c, { auto = false, progress = () => {} } = {}) {
+  const owner = icuOwner(), check = () => { if (owner !== icuOwner() || !icuLoad()) throw new Error("Abgebrochen: Verbindung zu intervals.icu getrennt."); };
   progress("Fahrten werden bei intervals.icu gesucht …");
   const list = await icuFetch(`/athlete/0/activities?oldest=${c.since}&newest=${isoDay(Date.now() + 864e5)}`, c.key);
+  check();
   const have = state.rides.filter(r => (r.source === "upload" || r.source === "cloud") && r.rider === state.me).map(r => r.start);
   const skipped = { other: 0, nogps: 0, broken: 0 }, errors = [], rides = [];
   let dup = 0, ign = 0, failed = 0;
@@ -109,7 +124,7 @@ async function icuCollect(c, { auto = false, progress = () => {} } = {}) {
     todo.push({ a, type, start });
   });
   for (let i = 0; i < todo.length; i++) {
-    if (!icuLoad()) throw new Error("Abgebrochen: Verbindung zu intervals.icu getrennt.");
+    check();
     const { a, type, start } = todo[i];
     progress(`Strecken werden geladen … ${i + 1} von ${todo.length}`);
     try {
@@ -133,6 +148,7 @@ async function icuCollect(c, { auto = false, progress = () => {} } = {}) {
       failed++; if (errors.length < 1) errors.push(err.message);
     }
   }
+  check();
   if (failed) errors.push(`${failed} ${failed === 1 ? "Fahrt konnte" : "Fahrten konnten"} gerade nicht geladen werden. Klick später einfach noch einmal auf „Neue Fahrten holen“, dann ${failed === 1 ? "kommt sie" : "kommen sie"} dazu.`);
   if (seen.length) icuMarkKnown(seen);
   return { rides, skipped, errors, dup, ign, failed };
@@ -155,10 +171,11 @@ async function icuSync() {
    neue Rennrad-, Gravel- und MTB-Fahrten ohne Rückfrage übernehmen und in der Karte melden. */
 const ICU_AUTO_EVERY = 15 * 60 * 1000;
 let icuAutoLast = 0;
-function icuSaveChecked() { const c = icuLoad(); if (c) { c.checked = Date.now(); save(ICU_STORE, c); } }
+function icuSaveChecked() { const c = icuLoad(); if (c) { c.checked = Date.now(); icuSave(c); } }
 async function icuAuto() {
   const c = icuLoad();
   if (!c || !state.online || icuBusy || pending.length) return;
+  const owner = icuOwner();
   icuAutoLast = Date.now(); icuBusy = true; icuRender();
   try {
     const res = await icuCollect(c, { auto: true });
@@ -166,6 +183,7 @@ async function icuAuto() {
     if (res.rides.length) {
       const rides = res.rides.map((g, i) => buildRide({ id: "a" + Date.now().toString(36) + i, name: g.name, rider: state.me, bike: guessBike(g.type, g.name, g.creator).bike, source: "upload", imported: Date.now(), pts: g.pts, gain: g.gain }));
       const up = await uploadRidesOnline(rides);
+      if (owner !== icuOwner()) throw new Error("Abgebrochen: Konto gewechselt.");
       icuMarkKnown(res.rides.filter((g, i) => !up.failed.has(rides[i].id)).map(g => g.icuId));
       await reloadOnline(false);
       const fresh = state.rides.filter(r => r.rider === state.me && rides.some(x => Math.abs(x.start - r.start) < 1000));
@@ -173,6 +191,7 @@ async function icuAuto() {
     }
   } catch (err) { console.warn("Automatischer Abruf von intervals.icu:", err.message); }
   icuBusy = false; icuRender();
+  if (owner !== icuOwner()) icuAuto();   // währenddessen umgemeldet: jetzt für das neue Konto nachsehen
 }
 setInterval(() => { if (document.visibilityState === "visible" && Date.now() - icuAutoLast > ICU_AUTO_EVERY) icuAuto(); }, 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - icuAutoLast > ICU_AUTO_EVERY) icuAuto(); });

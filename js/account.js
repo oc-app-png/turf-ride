@@ -83,7 +83,7 @@ async function goOnline() {
     if (!ok) { state.authUser = null; goLocal(); acctStage = "down"; acctRender(); return; }
     acctStage = "member"; showTab("karte"); gateOpen(); acctRender(); startMap();
   }
-  icuRender();
+  icuAdopt(); icuRender();
   icuAuto();
 }
 async function reloadOnline(fitAfter) {
@@ -213,7 +213,7 @@ function acctRender() {
   if ($("acctDelNo")) $("acctDelNo").onclick = () => { acctDeleteAsk = false; acctRender(); };
   if ($("acctDelYes")) $("acctDelYes").onclick = async () => {
     setAcctMsg("Wird gelöscht …");
-    try { await backend.deleteAccount(); acctDeleteAsk = false; setAcctMsg("Dein Konto und alle deine Fahrten wurden gelöscht.", "good"); }
+    try { await backend.deleteAccount(); icuForget(a.id); acctDeleteAsk = false; setAcctMsg("Dein Konto und alle deine Fahrten wurden gelöscht.", "good"); }
     catch (err) { setAcctMsg(err.message, "err"); }
   };
 }
@@ -221,9 +221,11 @@ async function acctSignOut() { setAcctMsg(""); await backend.signOut(); acctOnUs
 
 /* ---------- Hochladen in die Datenbank ---------- */
 async function uploadRidesOnline(rides, progress) {
-  let ok = 0; const errors = [], failed = new Set(), CHUNK = 25;
+  let ok = 0; const errors = [], failed = new Set(), CHUNK = 25, uid = state.account && state.account.id;
   for (let i = 0; i < rides.length; i += CHUNK) {
     const part = rides.slice(i, i + CHUNK);
+    // Inzwischen ab- oder umgemeldet: Der Rest darf nicht im anderen Konto landen
+    if (!uid || !state.account || state.account.id !== uid) { part.forEach(r => failed.add(r.id)); if (!errors.length) errors.push("Abgebrochen, weil das Konto gewechselt wurde."); continue; }
     part.forEach(r => { r.rider = state.me; r.privKey = null; applyPrivacy(r); });
     if (progress && rides.length > 1) progress(`Wird hochgeladen … ${Math.min(i + CHUNK, rides.length)} von ${rides.length}`);
     try {
