@@ -10,7 +10,7 @@
 
 ## 1. Worum es geht
 
-Diese Regeln gelten zwischen dir und [Vor- und Nachname], der Person, die Turf Ride betreibt (Kontakt: turfride@tutamail.com). Du stimmst ihnen zu, wenn du ein Konto anlegst. Wie wir mit deinen Daten umgehen, steht in der Datenschutzerklärung.
+Diese Regeln gelten zwischen dir und Oliver Carrie, der Person, die Turf Ride betreibt (Kontakt: turfride@tutamail.com). Du stimmst ihnen zu, wenn du ein Konto anlegst. Wie wir mit deinen Daten umgehen, steht in der Datenschutzerklärung.
 
 ## 2. Wer mitspielen kann
 
@@ -79,4 +79,4 @@ Du kannst dein Konto jederzeit in Turf Ride löschen. Dabei werden auch deine Fa
 
 Es gilt deutsches Recht. Zwingende Verbraucherschutzrechte des Landes, in dem du wohnst, bleiben bestehen. Ist eine einzelne Regel unwirksam, gelten die anderen weiter.
 
-Stand: [Datum der Veröffentlichung]
+Stand: 30. Dezember 2026

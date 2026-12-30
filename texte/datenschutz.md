@@ -10,7 +10,7 @@
 
 ## 1. Wer verantwortlich ist
 
-[Vor- und Nachname]
+Oliver Carrie
 E-Mail: turfride@tutamail.com
 
 ## 2. Turf Ride ohne Anmeldung
@@ -101,4 +101,4 @@ Turf Ride trifft keine automatischen Entscheidungen mit rechtlicher Wirkung für
 
 Turf Ride richtet sich an Personen ab 16 Jahren. Ändert sich etwas an Turf Ride, passen wir diese Erklärung an.
 
-Stand: [Datum der Veröffentlichung]
+Stand: 30. Dezember 2026
