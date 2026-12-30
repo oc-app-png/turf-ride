@@ -46,7 +46,7 @@ function render() {
     if (r.source === "sample") chips.push(`<span class="chip ex">Beispiel</span>`);
     st.flags.forEach(f => chips.push(`<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`));
     if (r.id === state.editId) return `<li class="ride sel" data-id="${esc(r.id)}">
-      <div class="ride-title"><b>Fahrt bearbeiten</b><small>${df(r.start)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
+      <div class="ride-title"><b>Fahrt bearbeiten</b><small>${rideWhen(r, df)} · ${nf(st.km, 1)} km · ${nf(st.gain)} hm</small></div>
       <div class="editor">
         <label class="field"><span>Name der Fahrt</span><input type="text" id="eName" value="${esc(r.name)}" autocomplete="off"></label>
         <label class="field"><span>Art der Fahrt</span><select id="eBike">${Object.entries(BIKES).map(([k, v]) => `<option value="${k}"${k === (r.bike || "road") ? " selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -56,7 +56,7 @@ function render() {
     </li>`;
     return `<li class="ride${r === state.sel ? " sel" : ""}" data-id="${esc(r.id)}">
       <button type="button" class="ride-head" data-act="sel" aria-pressed="${r === state.sel}">
-        <span class="ride-by">${avatar(r.rider)}<span><b>${esc(r.rider)}</b><small>${dfLong(r.start)}, ${BIKES[r.bike || "road"]}</small></span></span>
+        <span class="ride-by">${avatar(r.rider)}<span><b>${esc(r.rider)}</b><small>${rideWhen(r)}, ${BIKES[r.bike || "road"]}</small></span></span>
         <span class="ride-name">${esc(r.name)}</span>
       </button>
       ${rideStats(r)}
@@ -86,6 +86,8 @@ function render() {
 }
 /* Datum mit Wochentag; das Jahr nur, wenn es nicht das laufende ist */
 const dfLong = t => { const d = new Date(t), o = { weekday: "long", day: "numeric", month: "long" }; if (d.getFullYear() !== new Date().getFullYear()) o.year = "numeric"; return d.toLocaleDateString("de-DE", o); };
+/* Datum einer Fahrt; bei eigenen Fahrten mit Startzeit, damit man zwei Fahrten am selben Tag unterscheiden kann */
+const rideWhen = (r, fmt = dfLong) => fmt(r.start) + (r.rider === state.me && r.stats.hasTime ? `, ${new Date(r.start).toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })} Uhr` : "");
 function rideStats(r) {
   const st = r.stats, cell = (l, v, u) => `<div><small>${l}</small><b>${v}${u ? `<i> ${u}</i>` : ""}</b></div>`;
   return `<div class="pstats">${cell("Distanz", nf(st.km, 1), "km")}${cell("Höhe", nf(st.gain), "m")}${cell("Fahrzeit", st.hasTime && st.moving ? dur(st.moving) : "–", st.hasTime && st.moving ? "h" : "")}${cell("Schnitt", st.hasTime ? nf(st.avg, 1) : "–", st.hasTime ? "km/h" : "")}</div>`;
@@ -133,7 +135,7 @@ function renderLast() {
   const box = $("lastRide"), r = active().filter(x => x.rider === state.me).sort((a, b) => b.start - a.start)[0];
   box.hidden = !r || !!state.sel || !!state.duel || !$("cellInfo").hidden || !$("after").hidden;
   if (box.hidden) return;
-  box.innerHTML = `<small class="k">${state.online || state.me === "Du" ? "Deine letzte Fahrt" : `Letzte Fahrt von ${esc(state.me)}`}, ${dfLong(r.start)}</small><h3>${esc(r.name)}</h3>${rideStats(r)}
+  box.innerHTML = `<small class="k">${state.online || state.me === "Du" ? "Deine letzte Fahrt" : `Letzte Fahrt von ${esc(state.me)}`}, ${rideWhen(r)}</small><h3>${esc(r.name)}</h3>${rideStats(r)}
     <div class="actions" style="margin-top:10px"><button type="button" class="btn small" id="lastShow">Zeigen</button></div>`;
   $("lastShow").onclick = () => { state.cell = null; state.rideInfo = r.id; state.sel = r; render(); drawCells(); drawRoutes(); drawPick(); fit([r]); };
 }
@@ -552,7 +554,7 @@ function renderRideInfo(box) {
   const st = r.stats, cat = catOf(r), own = r.source === "upload" || (r.source === "cloud" && state.account && r.userId === state.account.id);
   const chips = st.flags.map(f => `<span class="chip ${f.bad ? "bad" : "warn"}">${f.bad ? "Nicht gewertet: " : ""}${esc(f.text)}</span>`).join("");
   box.innerHTML = `<h3><span>${esc(r.name)}</span><button type="button" id="cellX" aria-label="Schließen">×</button></h3>
-    <p class="meta"><span class="who">${esc(r.rider)}${r.rider === state.me ? " (du)" : ""}</span> · ${df(r.start)} · ${BIKES[r.bike || "road"]}${r.source === "sample" ? " · Beispiel" : ""}</p>
+    <p class="meta"><span class="who">${esc(r.rider)}${r.rider === state.me ? " (du)" : ""}</span> · ${rideWhen(r, df)} · ${BIKES[r.bike || "road"]}${r.source === "sample" ? " · Beispiel" : ""}</p>
     ${rideStats(r)}
     ${st.valid && CATS[cat] ? `<div class="rank-title">Im ${CATS[cat]}-Revier</div>
       <p>${nf(r.cells ? r.cells.size : 0)} Felder befahren · ${nf(r.discovered || 0)} neu entdeckt · ${nf(r.captured || 0)} abgenommen${r.enclosedGain ? ` · ${nf(r.enclosedGain)} umschlossen` : ""}</p>` : ""}

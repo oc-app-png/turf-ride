@@ -156,7 +156,7 @@ function buildCloudRide(row, rider) {
     segs: track.map(sg => sg.map(a => [a[0], a[1]])), runs, zones: [], zoneR: 0, privKey: "cloud", cells: null, cellsS: 0
   };
 }
-/* Datensatz für die Datenbank: nur die sichtbaren Abschnitte, gerundet. */
+/* Datensatz für die Datenbank: nur die sichtbaren Abschnitte, gerundet und ohne Uhrzeit an den einzelnen Punkten. */
 function rowFromRide(r) {
   const r6 = v => Math.round(v * 1e6) / 1e6;
   return {
@@ -165,6 +165,6 @@ function rowFromRide(r) {
     km: Math.round(r.stats.km * 1000) / 1000, gain_m: Math.round(r.stats.gain), moving_s: Math.round(r.stats.moving || 0),
     avg_kmh: Math.round((r.stats.avg || 0) * 10) / 10, has_time: !!r.stats.hasTime,
     flags: r.stats.flags.filter(f => !isNoCountFlag(f)),
-    track: (r.segT || []).map(sg => sg.map(([la, lo, t]) => [r6(la), r6(lo), t == null ? null : t]))
+    track: (r.segT || []).map(sg => sg.map(([la, lo]) => [r6(la), r6(lo)]))
   };
 }

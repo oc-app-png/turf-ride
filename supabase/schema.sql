@@ -46,7 +46,7 @@ create table public.rides (
   has_time boolean not null default true,
   -- Ergebnis der Tempo-Prüfung beim Hochladen: [{"bad": true, "text": "…"}, …] (E-Bike wird aus bike abgeleitet)
   flags jsonb not null default '[]'::jsonb,
-  -- sichtbare Abschnitte nach der Privatzone: [[[lat, lon, zeit_ms], ...], ...]
+  -- sichtbare Abschnitte nach der Privatzone, ohne Uhrzeiten: [[[lat, lon], ...], ...]
   track jsonb not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -54,6 +54,26 @@ create table public.rides (
   unique (user_id, started_at)
 );
 create index rides_started_at on public.rides (started_at);
+
+-- Uhrzeiten an einzelnen Streckenpunkten werden nie gespeichert, auch wenn ein Browser sie mitschickt.
+create or replace function public.strip_track_times()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if jsonb_typeof(new.track) = 'array' then
+    new.track := (
+      select coalesce(jsonb_agg(
+        case when jsonb_typeof(seg.v) = 'array' then
+          (select coalesce(jsonb_agg(case when jsonb_typeof(p.v) = 'array' then jsonb_build_array(p.v -> 0, p.v -> 1) else p.v end order by p.n), '[]'::jsonb)
+             from jsonb_array_elements(seg.v) with ordinality as p(v, n))
+        else seg.v end order by seg.n), '[]'::jsonb)
+      from jsonb_array_elements(new.track) with ordinality as seg(v, n));
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.strip_track_times() from public, anon, authenticated;
+create trigger rides_strip_track_times before insert or update of track on public.rides
+  for each row execute function public.strip_track_times();
 
 -- ---------- Zugriffsrechte ----------
 -- Ausdrücklich vergeben, damit das Schema auch ohne „Grant API access to new tables automatically“ funktioniert.
