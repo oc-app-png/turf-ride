@@ -339,7 +339,7 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
   .gate-card { z-index: 2; width: min(46vw, 900px); min-height: 100%; margin-left: var(--rand); padding: clamp(64px, 9vh, 88px) 0 clamp(18px, 3.4vh, 32px) }
   .gate { --rand: clamp(28px, 4.4vw, 88px) } .gate > .brand { left: var(--rand); top: clamp(22px, 4.2vh, 38px) }
   .gate-intro { margin-top: auto }
-  .gate-intro h1 { font-size: clamp(64px, min(8.9vw, 12.6vh), 152px); margin: 0 0 .2em -.04em }
+  .gate-intro h1 { font-size: clamp(64px, min(8.9vw, 14.2vh), 152px); max-width: 5em; margin: 0 0 .2em -.04em }
   .gate-intro p { font-size: clamp(1rem, 1.3vw, 1.3rem); line-height: 1.45; max-width: 30em }
   .gate-card .acct { margin: clamp(18px, 3.4vh, 32px) 0; max-width: 440px } .gate-card:not(:has(#acctMail)) .acct { margin-top: auto }
   .gate-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: end }
@@ -350,6 +350,7 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
   .gate .btn.google:hover { text-decoration: underline; text-underline-offset: 4px }
   .gate #acctMail .field input { background: #fff }
 }
+@media (min-width: 921px) and (max-height: 760px) { .gate-intro h1 { font-size: clamp(54px, min(8vw, 11vh), 84px) } }
 @media (min-width: 1181px) {
   .gate #acctMail { grid-template-columns: 1fr auto; align-items: end; gap: 12px } .gate #acctMail .btn { width: auto; padding-inline: 24px }
 }
