@@ -44,6 +44,52 @@ while (jobs.length) await Promise.all(jobs.splice(0, 12).map(async ([x, y]) => {
   });
 }));
 
+/* Überblick über ganz München (gröber): Stadtgrenze, Wald, Seen, Isar, große Straßen */
+const OX = [-3150, 4650], OY = [-2500, 2150], Z2 = 11, N2 = 2 ** Z2, far = { city: [], wood: [], water: [], isar: [], road: [], way: [] }, border = [];
+const tx2 = l => Math.floor((l + 180) / 360 * N2), ty2 = l => Math.floor((1 - Math.asinh(Math.tan(l * RAD)) / Math.PI) / 2 * N2);
+const seen2 = ps => ps.some(([x, y]) => x > OX[0] && x < OX[1] && y > OY[0] && y < OY[1]);
+const jobs2 = []; for (let x = tx2(11.1); x <= tx2(11.98); x++) for (let y = ty2(48.31); y <= ty2(48.0); y++) jobs2.push([x, y]);
+/* Linie auf ihre Kachel zuschneiden, damit sich die Stücke der Nachbarkacheln genau an der Kante treffen */
+const clip = (l, [x0, y0, x1, y1]) => {
+  const out = []; let cur = [];
+  for (let i = 1; i < l.length; i++) {
+    const [a, b] = [l[i - 1], l[i]], d = [b[0] - a[0], b[1] - a[1]]; let t0 = 0, t1 = 1, ok = true;
+    for (const [p, q] of [[-d[0], a[0] - x0], [d[0], x1 - a[0]], [-d[1], a[1] - y0], [d[1], y1 - a[1]]]) { if (!p) { if (q < 0) ok = false; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p); }
+    if (!ok || t0 >= t1) { if (cur.length) out.push(cur); cur = []; continue; }
+    const at = t => [a[0] + d[0] * t, a[1] + d[1] * t]; if (!cur.length) cur.push(at(t0)); cur.push(at(t1)); if (t1 < 1) { out.push(cur); cur = []; }
+  }
+  if (cur.length) out.push(cur); return out;
+};
+const lonOf = x => x / N2 * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / N2))) / RAD;
+await Promise.all(jobs2.map(async ([x, y]) => {
+  const t = new VectorTile(new Pbf(await curl(url.replace("{z}", Z2).replace("{x}", x).replace("{y}", y))));
+  const each = (l, f) => { const L = t.layers[l]; if (L) for (let i = 0; i < L.length; i++) { const g = L.feature(i).toGeoJSON(x, y, Z2); f(g.properties, g.geometry); } };
+  const into = (list, min) => g => polys(g).forEach(q => { const r = q[0].map(px); if (area(r) > min && seen2(r)) list.push(r); });
+  const [a, b] = [px([lonOf(x), latOf(y)]), px([lonOf(x + 1), latOf(y + 1)])], box = [a[0], a[1], b[0], b[1]];
+  each("boundary", (p, g) => { if (p.admin_level === 6) lines(g).forEach(l => border.push(...clip(l.map(px), box))); });
+  each("landcover", (p, g) => { if (p.class === "wood") into(far.wood, 30000)(g); });
+  each("water", (p, g) => { if (p.class === "lake") into(far.water, 1500)(g); });
+  each("waterway", (p, g) => { if (p.name === "Isar") lines(g).forEach(l => { const r = l.map(px); if (seen2(r)) far.isar.push(...clip(r, box)); }); });
+  each("transportation", (p, g) => { const k = p.class === "motorway" ? "road" : ["trunk", "primary"].includes(p.class) ? "way" : null; if (k && !p.ramp) lines(g).forEach(l => clip(l.map(px), box).forEach(r => { if (seen2(r)) far[k].push(r); })); });
+}));
+/* Stadtgrenze: Aus den Grenzlinien aller Landkreise die Fläche herauslaufen, in der der Marienplatz liegt */
+{
+  const node = new Map(), P = [], A = [], G = 3;
+  const id = p => { const a = Math.round(p[0] / G), b = Math.round(p[1] / G); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const n = node.get((a + i) + "," + (b + j)); if (n != null && Math.hypot(P[n][0] - p[0], P[n][1] - p[1]) < G) return n; } node.set(a + "," + b, P.length); P.push(p); A.push(new Set()); return P.length - 1; };
+  border.forEach(l => { for (let i = 1; i < l.length; i++) { const a = id(l[i - 1]), b = id(l[i]); if (a !== b) { A[a].add(b); A[b].add(a); } } });
+  for (let again = true; again;) { again = false; A.forEach((s, i) => { if (s.size === 1) { const [b] = s; s.clear(); A[b].delete(i); again = true; } }); }
+  const c = px([11.5755, 48.1372]); let hit = [1e9];
+  A.forEach((s, i) => s.forEach(j => { const [a, b] = [P[i], P[j]]; if (a[1] > c[1] && b[1] <= c[1]) { const x = a[0] + (b[0] - a[0]) * (c[1] - a[1]) / (b[1] - a[1]); if (x > c[0] && x < hit[0]) hit = [x, i, j]; } }));
+  let [, i, j] = hit; const first = i + "_" + j, o = [P[i]];
+  for (let k = 0; k < 20000; k++) {
+    o.push(P[j]); const back = Math.atan2(P[i][1] - P[j][1], P[i][0] - P[j][0]); let best = [9, i];
+    A[j].forEach(n => { if (n === i) return; let w = Math.atan2(P[n][1] - P[j][1], P[n][0] - P[j][0]) - back; while (w <= 0) w += 2 * Math.PI; if (w < best[0]) best = [w, n]; });
+    [i, j] = [j, best[1]]; if (i + "_" + j === first) break;
+  }
+  o.pop(); far.city = [o]; const xs = o.map(p => p[0]), ys = o.map(p => p[1]);
+  console.log("Stadtgrenze:", o.length, "Punkte,", (area(o) / 22500).toFixed(0), "km² (München: 311 km²), Bild", [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round).join(" "));
+}
+
 /* Kürzester Weg im Straßennetz (Dijkstra). Knoten sind Stützpunkte, auf 0,4 Einheiten (rund 3 m) zusammengelegt. */
 const node = new Map(), pos = [], adj = [], G = .4;
 const off = ([x, y]) => { const [a, b, c, d] = OVAL, r = Math.hypot((x - a) / c, (y - b) / d); return Math.abs(r - 1) * (c + d) / 2; };
@@ -103,6 +149,10 @@ const K = {
   hex: hex0,
   runde: slim([...ring, ring[0]].map(i => pos[i]), .8).map(p => p.map(v => +v.toFixed(1))),
   wood: path(wood, 1.6, true), green: path(green, 1.6, true), water: path(water, .8, true),
+  fern: {
+    stadt: path(far.city, 4, true), wald: path(far.wood, 16, true), see: path(far.water, 5, true),
+    isar: path(join(far.isar).filter(l => len(l) > 40), 4), autobahn: path(join(far.road).filter(l => len(l) > 60), 5), strasse: path(join(far.way).filter(l => len(l) > 60), 5),
+  },
   rail: path(join(roads.rail).filter(l => len(l) > 60), 1), mid: path(join(roads.mid).filter(l => len(l) > 14), 1), big: path(join(roads.big).filter(l => len(l) > 14), 1),
 };
 fs.writeFileSync(repo + "/js/start-karte.js", `/* Turf Ride · start-karte.js — Sendling in München und eine Runde darum herum, für das Bild auf der Startseite.
