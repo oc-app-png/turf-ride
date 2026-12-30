@@ -464,7 +464,7 @@ const drop = $("drop");
 ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])]; if (f.length) handleFiles(f); });
 document.addEventListener("dragover", e => e.preventDefault());
-document.addEventListener("drop", e => { e.preventDefault(); if (!drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.(gpx|fit|zip)$/i.test(x.name)); if (f.length) handleFiles(f); } });
+document.addEventListener("drop", e => { e.preventDefault(); if (!gated() && !drop.contains(e.target)) { const f = [...(e.dataTransfer?.files || [])].filter(x => /\.(gpx|fit|zip)$/i.test(x.name)); if (f.length) handleFiles(f); } });
 
 document.querySelectorAll('input[name="edge"]').forEach(i => i.addEventListener("change", () => {
   state.edge = +i.value; state.cell = null; state.sel = null; savePrefs(); refresh();

@@ -2,13 +2,25 @@
 
 Ein Spiel für Rennradfahrer*innen: Fahrten als GPX hochladen und damit Felder (Sechsecke) auf der Karte erobern. Idee ähnlich der Lauf-App INTVL, aber fürs Rennrad.
 
+## Ziel (Wunsch des Besitzers, 30.12.2026)
+
+- **Turf Ride soll eines Tages öffentlich erscheinen, als Konkurrenz zu INTVL.** Bei jeder Entscheidung mitdenken und Bescheid sagen, wenn etwas einer Veröffentlichung im Weg stünde. Jetzt bleibt es eine kleine eingeladene Gruppe ohne laufende Kosten; nichts auf Vorrat bauen, aber auch nichts verbauen.
+- **Vor einer Veröffentlichung nötig:**
+  - Fremde sehen nur noch, wem ein Feld gehört, keine Strecken und Uhrzeiten anderer.
+  - Impressum mit Anschrift (Adressdienst), rechtlich geprüfte Texte; bei Einnahmen Gewerbe und Steuern.
+  - Name prüfen lassen: Es gibt schon ein GPS-Spiel „Turf“. Name, Gestaltung und Texte von INTVL nicht übernehmen.
+  - Rechnen auf dem Server statt in jedem Browser, eigene Domain, bezahlte Server, eigener E-Mail-Versand, Google-Anmeldung veröffentlichen.
+  - Grenzen und Bedingungen von Garmin und intervals.icu klären, besserer Schutz vor gefälschten Fahrten.
+- Vorgeschlagener Zwischenschritt: Test mit 10 bis 30 Leuten aus einer Region oder einem Radverein.
+
 ## Stand
 
 - Prototyp ohne Build-Schritt: `index.html` (Seitenaufbau), `css/style.css`, Skripte unter `js/`.
-- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `light` → `map` → `orte/index` → `places` → (supabase-js 2.118.0 aus `lib/`) → `importer` → `intervals` → `backend` → `ui` → `duell` → `after` → `account` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
-  - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `importer.js` FIT-Leser, ZIP-Leser (Garmin-Export), `importFiles` · `intervals.js` Fahrten über intervals.icu holen · `backend.js` Server-Zugriff (Supabase, über `window.TR_MOCK_BACKEND` für Tests ersetzbar) · `ui.js` Oberfläche und Bedienung · `duell.js` Duelle und Platzhirsch (reine Anzeige) · `account.js` Konto-Kasten, Online-Modus, Einladungen, Übernahme lokaler Fahrten, Konto löschen · `main.js` Start
+- Die Skripte sind **klassische Skripte, keine ES-Module**: Sie teilen sich den globalen Bereich, die Reihenfolge der `<script>`-Tags in `index.html` ist wichtig: `util` → `state` → `grid` → `gpx` → `ride` → `rules` → `light` → `map` → `orte/index` → `places` → (supabase-js 2.118.0 aus `lib/`) → `importer` → `intervals` → `backend` → `ui` → `duell` → `after` → `account` → `start` → `main`. So läuft die Seite auch direkt aus einer Datei (file://).
+  - `util.js` Hilfsfunktionen · `state.js` Zustand, Farben, Einstellungen speichern · `grid.js` Sechseck-Raster · `gpx.js` GPX einlesen, Höhenmeter, Art der Fahrt · `ride.js` Fahrt aufbauen, Beispielfahrten, Privatzone · `rules.js` Spielregeln (Feld-Rangliste, Erobern, Umschließen, Stand eines Felds) · `map.js` Leaflet-Karte und Zeichnen · `importer.js` FIT-Leser, ZIP-Leser (Garmin-Export), `importFiles` · `intervals.js` Fahrten über intervals.icu holen · `backend.js` Server-Zugriff (Supabase, über `window.TR_MOCK_BACKEND` für Tests ersetzbar) · `ui.js` Oberfläche und Bedienung · `duell.js` Duelle und Platzhirsch (reine Anzeige) · `account.js` Konto-Kasten, Online-Modus, Einladungen, Übernahme lokaler Fahrten, Konto löschen · `start.js` Startseite mit Anmeldung · `main.js` Start
 - Läuft über GitHub Pages: https://oc-app-png.github.io/turf-ride/ (Branch `main`, Ordner `/`).
-- **Zwei Modi:** Ohne Anmeldung läuft die **Demo** wie bisher (Beispielfahrten, Fahrten im `localStorage`, Testmodus). Mit Anmeldung und Einladung läuft der **Online-Modus** mit Supabase: gemeinsame Karte, Fahrten in der Datenbank.
+- **Demo ausgeblendet** (Entscheidung des Besitzers, 30.12.2026): Schalter `DEMO_OFFEN` in `js/state.js` steht auf `false`. Wer nicht angemeldet ist, sieht die Startseite (`start.js`, `#gate`) mit Erklärung und Anmeldung; bis dahin wird kein Kartendienst geladen, nicht nach dem Standort gefragt und keine Fahrt gezeigt. Der Kasten `#acct` wandert zwischen Startseite und Reiter „Du“. Zum Wiedereinschalten der Demo den Schalter auf `true` stellen (Tests: `window.TR_DEMO_OFFEN`). Fahrten im Browser bleiben erhalten und lassen sich nach der Anmeldung übernehmen.
+- **Zwei Modi:** Ist die Demo offen, läuft sie ohne Anmeldung (Beispielfahrten, Fahrten im `localStorage`, Testmodus). Mit Anmeldung und Einladung läuft der **Online-Modus** mit Supabase: gemeinsame Karte, Fahrten in der Datenbank.
 - Backend: Supabase-Projekt `kmxrxdeqmlgajoscsbzw` (Frankfurt). Öffentlicher Schlüssel steht in `js/backend.js` (darf öffentlich sein). Schema in `supabase/schema.sql`. Nur `js/backend.js` kennt Supabase.
 - Entscheidung des Besitzers: **vorerst Web-Version bleiben** und dort alle Features einbauen. Native App (iOS/Android) erst später.
 - Sprache der Oberfläche, der Commits und der Gespräche mit dem Besitzer: **Deutsch**.

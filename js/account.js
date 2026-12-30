@@ -1,6 +1,6 @@
 /* Turf Ride · account.js — Konten: Anmelden (E-Mail-Link, Google), Beitreten mit Einladungscode, Online-Modus
    mit gemeinsamer Karte, Einladungen, lokale Fahrten übernehmen, Konto löschen.
-   Ohne Anmeldung läuft die Demo mit Beispielfahrten und Fahrten aus diesem Browser weiter.
+   Ohne Anmeldung erscheint die Startseite (start.js) oder, wenn DEMO_OFFEN an ist, die Demo.
    Klassisches Skript (kein ES-Modul): Alle Dateien teilen sich den globalen Bereich,
    die Reihenfolge der <script>-Tags in index.html ist wichtig. */
 "use strict";
@@ -19,14 +19,14 @@ function acctLinkError() {
   const text = /otp_expired|expired/i.test(code + desc) ? "Der Anmelde-Link ist abgelaufen oder wurde schon benutzt. Fordere unten einen neuen an."
     : /access_denied/i.test(code) ? "Die Anmeldung wurde abgebrochen oder abgelehnt. Bitte versuch es noch einmal."
     : "Die Anmeldung hat nicht geklappt" + (desc ? ": " + desc.replace(/\+/g, " ") : ".");
-  setAcctMsg(text, "err"); showTab("du");
+  setAcctMsg(text, "err"); if (!gated()) showTab("du");
   try { history.replaceState(null, "", location.pathname); } catch {}
 }
 async function acctInit() {
   acctLinkError();
   if (!backend) {
     acctStage = "off";
-    $("acct").innerHTML = `<p class="hint" style="margin:0">Die Anmeldung ist gerade nicht erreichbar. Die Demo mit Beispielfahrten funktioniert trotzdem.</p>`;
+    $("acct").innerHTML = `<p class="hint" style="margin:0">Die Anmeldung ist gerade nicht erreichbar. ${DEMO_OFFEN ? "Die Demo mit Beispielfahrten funktioniert trotzdem." : "Lade die Seite in ein paar Minuten neu."}</p>`; gateStage("off");
     return;
   }
   backend.onChange(u => { if (acctReady) acctOnUser(u); });
@@ -36,10 +36,9 @@ async function acctInit() {
 let acctReady = false, acctDown = false;
 async function acctConnect() {
   acctStage = "loading"; acctRender();
-  const pr = await backend.providers();
-  acctDown = !pr; state.providers = pr || {};
-  let u = null;
-  try { u = await backend.session(); } catch { acctDown = true; }
+  let u = null, noSession = false;
+  const [pr] = await Promise.all([backend.providers(), backend.session().then(x => { u = x; }, () => { noSession = true; })]);
+  acctDown = !pr || noSession; state.providers = pr || {};
   acctReady = true; state.authUser = null;
   await acctOnUser(u);
 }
@@ -48,7 +47,7 @@ async function acctOnUser(u) {
   if (!u) {
     acctSeq++; state.authUser = null;
     if (state.online) goLocal();
-    acctStage = acctDown ? "down" : "out"; acctRender(); return;
+    acctStage = acctDown ? "down" : "out"; gateShow(); acctRender(); return;
   }
   if (state.authUser && state.authUser.id === u.id && acctStage !== "out") return; // z. B. nur Token erneuert
   const seq = ++acctSeq;
@@ -76,14 +75,21 @@ async function goOnline() {
   state.sel = null; state.cell = null; state.editId = null; acctDeleteAsk = false; acctInvites = null;
   if (typeof closePending === "function" && pending.length) closePending();
   applyModeUI();
-  acctStage = "member"; acctRender();
-  await reloadOnline(false);   // Kartenausschnitt bleibt, wo er ist
+  if (!gated()) { acctStage = "member"; acctRender(); }
+  const ok = await reloadOnline(false);   // Kartenausschnitt bleibt, wo er ist
+  if (!state.online) return;              // inzwischen abgemeldet
+  if (gated()) {
+    // Erst öffnen, wenn die Fahrten da sind, sonst stünde dort kurz eine leere Karte
+    if (!ok) { state.authUser = null; goLocal(); acctStage = "down"; acctRender(); return; }
+    acctStage = "member"; showTab("karte"); gateOpen(); acctRender(); startMap();
+  }
   icuRender();
   icuAuto();
 }
 async function reloadOnline(fitAfter) {
+  let ok = false;
   try {
-    const { profiles, rides } = await backend.loadAll();
+    const { profiles, rides } = await backend.loadAll(); ok = true;
     const nameOf = new Map(profiles.map(p => [p.id, p.display_name]));
     state.rides = rides.map(r => buildCloudRide(r, nameOf.get(r.user_id) || "Unbekannt"));
     if (state.sel && !state.rides.includes(state.sel)) state.sel = null;
@@ -91,6 +97,7 @@ async function reloadOnline(fitAfter) {
     if (fitAfter) { const mine = state.rides.filter(r => r.rider === state.me); fit(mine.length ? mine : undefined); }
   } catch (e) { setAcctMsg("Fahrten konnten nicht geladen werden: " + e.message, "err"); }
   acctRender();
+  return ok;
 }
 function goLocal() {
   const l = state.localSaved || {};
@@ -116,20 +123,20 @@ function applyModeUI() {
 
 /* ---------- Konto-Kasten ---------- */
 function acctRender() {
-  renderDemoBar();
+  renderDemoBar(); gateStage(acctStage);
   const box = $("acct");
   if (acctStage === "off") return;
   if (acctStage === "loading") { box.innerHTML = `<p class="hint" style="margin:0">Einen Moment …</p>`; return; }
   if (acctStage === "down") {
     box.innerHTML = `<p class="acct-who"><b>Server gerade nicht erreichbar</b></p>
-      <p class="hint" style="margin:0 0 10px">Anmelden geht im Moment nicht, und du siehst nur die Demo. Prüfe deine Internetverbindung und versuch es noch einmal. Hilft das nicht, ist die Datenbank vielleicht pausiert. Fahrten, die schon im Konto sind, bleiben dort gespeichert.</p>
+      <p class="hint" style="margin:0 0 10px">Anmelden geht im Moment nicht${DEMO_OFFEN ? ", und du siehst nur die Demo" : ""}. Prüfe deine Internetverbindung und versuch es noch einmal. Hilft das nicht, ist die Datenbank vielleicht pausiert. Fahrten, die schon im Konto sind, bleiben dort gespeichert.</p>
       <div class="actions"><button type="button" class="btn small primary" id="acctRetry">Nochmal versuchen</button></div>`;
     $("acctRetry").onclick = () => { setAcctMsg(""); acctConnect(); };
     return;
   }
   if (acctStage === "out") {
     box.innerHTML = `
-      <p class="hint" style="margin:0 0 10px">Melde dich an, um mit deinen Freund*innen auf einer gemeinsamen Karte zu spielen. Ohne Anmeldung siehst du die Demo.</p>
+      <p class="hint" style="margin:0 0 10px">${DEMO_OFFEN ? "Melde dich an, um mit deinen Freund*innen auf einer gemeinsamen Karte zu spielen. Ohne Anmeldung siehst du die Demo." : "Mitspielen geht gerade nur auf Einladung. Beim ersten Anmelden brauchst du einen Code von einer Person, die schon dabei ist."}</p>
       <form id="acctMail" class="stack" novalidate>
         <label class="field"><span>E-Mail-Adresse</span><input type="email" id="acctEmail" autocomplete="email" placeholder="name@beispiel.de" required></label>
         <button type="submit" class="btn primary full">Anmelde-Link schicken</button>
@@ -148,7 +155,7 @@ function acctRender() {
   }
   if (acctStage === "join") {
     box.innerHTML = `
-      <p class="acct-who">✅ Angemeldet als <b>${esc(state.authUser.email || "")}</b></p>
+      <p class="acct-who">Angemeldet als <b>${esc(state.authUser.email || "")}</b></p>
       <form id="acctJoin" class="stack" novalidate>
         <p class="hint" style="margin:0">Letzter Schritt: Turf Ride ist gerade nur auf Einladung. Gib den Einladungscode ein, den du von einer Person bekommen hast, die schon mitspielt (nicht aus der E-Mail), und wähle einen Namen, unter dem dich die anderen sehen.</p>
         <label class="field"><span>Einladungscode</span><input type="text" id="acctCode" autocomplete="off" autocapitalize="none" spellcheck="false"></label>

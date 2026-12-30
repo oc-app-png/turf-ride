@@ -23,7 +23,6 @@ document.querySelectorAll('input[name="cat"]').forEach(i => i.addEventListener("
 document.querySelectorAll('input[name="enc"]').forEach(i => i.addEventListener("change", () => { state.enclose = i.value; state.cell = null; state.sel = null; savePrefs(); refresh(); }));
 document.querySelectorAll('input[name="view"]').forEach(i => i.addEventListener("change", () => { state.view = i.value; state.sel = null; savePrefs(); render(); drawAll(); }));
 document.querySelectorAll('input[name="bmode"]').forEach(i => i.addEventListener("change", () => { state.boardMode = i.value; savePrefs(); render(); }));
-bases[state.base].addTo(map);
 /* Demo-Modus: Beispielfahrten und Fahrten aus diesem Browser */
 function localUploads() {
   const stored = load(STORE, []), out = [];
@@ -32,9 +31,10 @@ function localUploads() {
   });
   return out;
 }
-function loadLocalRides() { state.rides = SAMPLES.map(buildRide).concat(localUploads()); }
+function loadLocalRides() { state.rides = !DEMO_OFFEN ? [] : SAMPLES.map(buildRide).concat(localUploads()); }
 loadLocalRides();
-readColors(); recompute(); render(); drawAll(); initView();
+readColors(); recompute(); render(); drawAll();
+if (!gated()) startMap();
 $("zLoc").onclick = () => locateMe();
 icuRender();
 acctInit();

@@ -3,6 +3,10 @@
    die Reihenfolge der <script>-Tags in index.html ist wichtig. */
 "use strict";
 
+/* Schalter: true = Wer nicht angemeldet ist, sieht die Demo. false = Startseite mit Anmeldung (Entscheidung des Besitzers, 30.12.2026).
+   TR_DEMO_OFFEN ist nur für die Tests da. */
+const DEMO_OFFEN = "TR_DEMO_OFFEN" in window ? !!window.TR_DEMO_OFFEN : false;
+
 const state = { online: false, account: null, authUser: null, localSaved: null, providers: {}, rides: [], disc: new Map(), visits: new Map(), largest: new Map(), enclose: "free", view: "game", cat: "road", boardMode: "own", editId: null, salt: "", me: "Du", edge: 500, privacy: 500, showSamples: true, sel: null, duel: null, duels: [], cell: null, owners: new Map(), latRef: 48, s: 500, base: "hell" };
 let colors = {};
 /* ---------- Revier berechnen ---------- */
