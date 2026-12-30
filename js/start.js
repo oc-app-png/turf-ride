@@ -18,18 +18,25 @@ function gateShow() {
   document.querySelector("main.app").inert = true; $("gate").hidden = false; $("gate").scrollTop = 0;
 }
 function gateOpen() {
-  gateUp = false; document.body.classList.remove("gate-on");
+  gateUp = false; document.body.classList.remove("gate-on"); gateLogin(false);
   $("acctPanel").append($("acct"), $("acctMsg"));
   document.querySelector("main.app").inert = false; $("gate").hidden = true;
 }
 const gateStage = s => { $("gate").dataset.stage = s; };
 
-/* ---------- Bild: Erst ganz München, dann fährt das Bild nach Sendling heran, dort dreht jemand eine Runde ----------
-   Karte und Runde stammen aus echten Kartendaten (START_KARTE), die Runde ist etwas geglättet. Die Felder liegen im
-   Raster des Spiels und haben die echte Größe (75 Einheiten = 500 m Kante). Schließt sich die Runde, leuchtet sie auf.
-   Drei Bilder liegen übereinander: Stadtkarte (far), genaue Karte (near) und das Spiel (play). Beim Heranfahren werden
-   sie nur vergrößert und nicht neu gezeichnet, sonst ruckelt es auf großen Bildschirmen. */
-const GA_ZEIT = { halt: 1200, zoom: 2800, start: 3000, fahrt: 4000 };   // ms: München zeigen, heranfahren, Beginn und Dauer der Fahrt (beginnt, während das Bild noch heranfährt)
+/* Handy: Auf der Startseite steht zuerst nur ein Knopf „Anmelden“, die Felder kommen danach als Blatt von unten.
+   Am Computer sind sie immer zu sehen. Meldungen (z. B. abgelaufener Link) öffnen das Blatt von selbst. */
+const gateLogin = on => { if (on) $("gate").dataset.open = "1"; else delete $("gate").dataset.open; };
+$("gateLogin").addEventListener("click", () => { gateLogin(true); $("gateBack").focus({ preventScroll: true }); });
+$("gateBack").addEventListener("click", () => { gateLogin(false); setAcctMsg(""); $("gateLogin").focus({ preventScroll: true }); });
+
+/* ---------- Bild: Aus Europa über Bayern und ganz München nach Sendling, dort dreht jemand eine Runde ----------
+   Karten und Runde stammen aus echten Kartendaten (START_KARTE). Die Felder liegen im Raster des Spiels und haben die
+   echte Größe (75 Einheiten = 500 m Kante). Schließt sich die Runde, leuchtet sie auf.
+   Alle Karten benutzen dieselben Koordinaten und liegen als fertige Bilder übereinander (Europa, Süddeutschland, Umland,
+   Stadt, Sendling, Spiel). Beim Heranfahren werden sie nur vergrößert und gehen ineinander über; alles laufend neu zu
+   zeichnen ruckelt auf großen Bildschirmen. */
+const GA_ZEIT = { halt: 700, zoom: 6000, fahrt: 4000 };   // ms: Europa zeigen, heranfahren, Dauer der Runde (beginnt kurz vor Ende des Heranfahrens)
 let gaSeit = 0;
 function gateArt() {
   const S = 75, W = S * SQ3, H = S * 1.5, K = START_KARTE, F = K.fern, n = v => Math.round(v * 10) / 10, box = $("gateArt");
@@ -40,43 +47,76 @@ function gateArt() {
   const pts = K.runde, line = "M" + pts.map(p => p.join(" ")).join("L"), order = new Map(), steps = [];
   let len = 0;
   pts.forEach((p, i) => { if (!i) return; const a = pts[i - 1], d = Math.hypot(p[0] - a[0], p[1] - a[1]), m = Math.ceil(d / 2); for (let k = 0; k < m; k++) steps.push([a[0] + (p[0] - a[0]) * k / m, a[1] + (p[1] - a[1]) * k / m, len + d * k / m]); len += d; });
+  steps.push([...pts[0], len]);
   steps.forEach(([x, y, at]) => { const h = near(x, y); if (!order.has(h)) order.set(h, at / len); });
   const inside = ([x, y]) => { let ok = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) ok = !ok; } return ok; };
   const inner = all.filter(h => !order.has(h) && inside(h.c));
   // Fremdes Revier im Nordosten: Die Runde nimmt einen Teil davon ab
-  const theirs = all.filter(h => Math.hypot(h.c[0] - 1250, h.c[1] - 215) < 235 && !inner.includes(h)), when = at => `style="--d:${Math.round(GA_ZEIT.start + at * GA_ZEIT.fahrt)}ms"`;
+  const theirs = all.filter(h => Math.hypot(h.c[0] - 1250, h.c[1] - 215) < 235 && !inner.includes(h));
 
-  // Ausschnitt am Ende: V in Karteneinheiten, z = Bildpunkte je Einheit. Handy: ganze Runde über der weißen Karte (überdeckt unten 26 px)
+  // Kamera: Maßstab s (1 = am Ende), z = Bildpunkte je Einheit am Ende, mid = Bildmitte der Runde auf dem Bildschirm
   const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight, phone = window.innerWidth <= 920;
-  const z = phone ? Math.max(Math.min(w / 560, (h - 26) / 560), w / 1400) : Math.max(w / 1440, h / 900), big = phone ? n(Math.min(1.7, Math.max(1, .6 / z))) : 1;
-  const V = phone ? [936 - w / z / 2, 446 - (h - 26) / z / 2, w / z, h / z] : [720 - w / z / 2, 450 - h / z / 2, w / z, h / z];
-  // Am Anfang passt ganz München (Stadtgrenze, Mitte 970/-184, 4040 × 3120) in den sichtbaren Teil. Das Heranfahren ist dann
-  // eine reine Vergrößerung um den festen Punkt P vom Maßstab s0 auf 1.
-  const [cx, cy, bw, bh] = phone ? [936, 446, V[2], V[3] * .92] : [936, 450, 1000, 900], s0 = Math.min(bw / 4300, bh / 3400);
-  const P = [(cx - s0 * 970) / (1 - s0), (cy + s0 * 184) / (1 - s0)], at0 = [(P[0] - V[0]) * z, (P[1] - V[1]) * z];
-  // Ebene: Ausschnitt v der Karte, gezeichnet mit f Bildpunkten je Einheit, so gelegt, dass P auf P liegt
-  const layer = (cls, v, f, inhalt) => { const ox = (P[0] - v[0]) * f, oy = (P[1] - v[1]) * f; return `<svg class="ga-layer ${cls}" viewBox="${v.map(n).join(" ")}" preserveAspectRatio="none" style="left:${n(at0[0] - ox)}px;top:${n(at0[1] - oy)}px;width:${n(v[2] * f)}px;height:${n(v[3] * f)}px;transform-origin:${n(ox)}px ${n(oy)}px">${inhalt}</svg>`; };
-  const V0 = [P[0] + (V[0] - P[0]) / s0, P[1] + (V[1] - P[1]) / s0, V[2] / s0, V[3] / s0], fine = 2 * s0;
-  const VN = [V[0] - V[2] * .16, V[1] - V[3] * .16, V[2] * 1.32, V[3] * 1.32];
-  // Raster im Ausschnitt v, je Feld nur drei Kanten, damit nichts doppelt gezeichnet wird
+  const mid = phone ? [w / 2, h * .5 - 14] : [w * .73, h * .5], z = phone ? Math.min(w / 580, (h - 84) / 640) : Math.min(w / 1440, h / 900), big = phone ? n(Math.min(1.7, Math.max(1, .6 / z))) : 1;
+  const ZIEL = [940, 455], STADT = [970, -184];   // Mitte der Runde, Mitte der Stadtfläche (4040 × 3120)
+  const sStadt = Math.min((phone ? w : w * .62) / z / 4300, h * (phone ? .84 : 1) / z / 3400);
+  const sEuropa = (phone ? w / 2700 : h / 3000) / 150 / z;   // so viele km passen am Anfang in die Breite bzw. Höhe
+  const soft = t => (t = Math.min(1, Math.max(0, t))) * t * (3 - 2 * t), part = (s, a, b) => Math.log(s / a) / Math.log(b / a);
+  const center = s => { const f = soft(part(s, sStadt * .8, 1)); return [0, 1].map(i => STADT[i] + (ZIEL[i] - STADT[i]) * f); };
+  // Gleichmäßig wirkender Zoom: Der Maßstab wächst um einen Faktor je Schritt, zieht zügig an und läuft lange aus
+  const scale = ms => sEuropa ** (1 - soft(1 - (1 - Math.min(1, Math.max(0, (ms - GA_ZEIT.halt) / GA_ZEIT.zoom))) ** 1.9));
+  const T1 = GA_ZEIT.halt + GA_ZEIT.zoom; let start = GA_ZEIT.halt; while (scale(start) < .74) start += 10;
+  const when = at => `style="--d:${Math.round(start + at * GA_ZEIT.fahrt)}ms"`;
+
+  // Ebenen: ab Maßstab `ab` füllt die Karte den Bildschirm und blendet ein, bei `voll` ist sie ganz da und die vorige verschwindet
+  const fein = Math.max(1, Math.min(devicePixelRatio > 1.5 ? 1.5 : 2, 2900 / w)), strich = (px, L) => `stroke-width:${(px / z / L.ab).toFixed(2)}`;
   const grid = v => { let d = ""; for (let r = Math.floor((v[1] - K.hex[1]) / H) - 1; r <= (v[1] + v[3] - K.hex[1]) / H + 1; r++) for (let q = Math.floor((v[0] - K.hex[0]) / W) - 1; q <= (v[0] + v[2] - K.hex[0]) / W + 1; q++) { const x = K.hex[0] + W * (q + (r & 1) / 2), y = K.hex[1] + H * r; d += `M${n(x - W / 2)} ${n(y + S / 2)}V${n(y - S / 2)}L${n(x)} ${n(y - S)}L${n(x + W / 2)} ${n(y - S / 2)}`; } return d; };
+  const weit = (k, L, ...pfade) => `<g transform="scale(${K[k].m})">${pfade.map(([name, cls, px]) => K[k][name] ? `<path class="${cls}" d="${K[k][name]}"${px ? ` style="stroke-width:${(px / z / L.ab / K[k].m).toFixed(3)}"` : ""}/>` : "").join("")}</g>`;
   const ground = `<path class="ga-city" d="${F.stadt}"/><path class="ga-wood" d="${F.wald}"/>`;
-  box.style.cssText = `--big:${big};--t0:${GA_ZEIT.start}ms;--ride:${GA_ZEIT.fahrt}ms;--t1:${GA_ZEIT.start + GA_ZEIT.fahrt}ms;--len:${Math.ceil(len)}`;
-  box.innerHTML = layer("ga-far", V0, z * fine, `${ground}<path class="ga-lake" d="${F.see}"/><path class="ga-isar" d="${F.isar}"/><path class="ga-way" d="${F.strasse}"/><path class="ga-way bab" d="${F.autobahn}"/><path class="ga-edge" d="${F.stadt}"/><path class="ga-grid" style="stroke-width:${n(1 / (z * s0))}" d="${grid(V0)}"/>`)
-    + layer("ga-near", VN, z, `<rect class="ga-land" x="${n(VN[0])}" y="${n(VN[1])}" width="${n(VN[2])}" height="${n(VN[3])}"/>${ground}<path class="ga-green" d="${K.green}"/><path class="ga-wood" d="${K.wood}"/><path class="ga-lake" d="${K.water}"/><path class="ga-rail" d="${K.rail}"/><path class="ga-road mid" d="${K.mid}"/><path class="ga-road" d="${K.big}"/><path class="ga-grid" style="stroke-width:${n(1 / z)}" d="${grid(VN)}"/>`)
-    + layer("ga-play", V, z, `${theirs.map(h => `<path class="ga-them${order.has(h) ? " lost" : ""}" ${order.has(h) ? when(order.get(h)) : ""} d="${hex(h.c, .98)}"/>`).join("")}
+  const ebenen = [
+    { cls: "ga-europa", ab: sEuropa, fein, bild: L => weit("europa", L, ["land", "ga-land"], ["grenze", "ga-grenze", .7]) },
+    { cls: "ga-sueden", ab: .008, voll: .014, fein, bild: L => weit("sueden", L, ["land", "ga-land"], ["land4", "ga-grenze zart", .9], ["see", "ga-lake"], ["fluss", "ga-isar", 1.3], ["grenze", "ga-grenze", .9]) },
+    { cls: "ga-umland", ab: .043, voll: .07, fein, bild: L => weit("umland", L, ["land", "ga-land"], ["wald", "ga-wood"], ["see", "ga-lake"], ["fluss", "ga-isar", 2], ["bab", "ga-way", 2.4], ["grenze", "ga-grenze", 1]) + `<path class="ga-city" d="${F.stadt}"/><path class="ga-edge" d="${F.stadt}" style="${strich(.8, L)}"/>` },
+    { cls: "ga-far", ab: .15, voll: .2, fein, bild: (L, v) => `${ground}<path class="ga-lake" d="${F.see}"/><path class="ga-isar" d="${F.isar}"/><path class="ga-way" d="${F.strasse}"/><path class="ga-way bab" d="${F.autobahn}"/><path class="ga-edge" d="${F.stadt}"/><path class="ga-grid" style="${strich(.8, L)}" d="${grid(v)}"/>` },
+    { cls: "ga-near", ab: .6, voll: .9, fein: 1 / .6, bild: (L, v) => `${ground}<path class="ga-green" d="${K.green}"/><path class="ga-wood" d="${K.wood}"/><path class="ga-lake" d="${K.water}"/><path class="ga-rail" d="${K.rail}"/><path class="ga-road mid" d="${K.mid}"/><path class="ga-road" d="${K.big}"/><path class="ga-grid" style="stroke-width:${n(1 / z)}" d="${grid(v)}"/>` },
+    { cls: "ga-play", v: [560, -100, 1000, 980], bild: () => `${theirs.map(h => `<path class="ga-them${order.has(h) ? " lost" : ""}" ${order.has(h) ? when(order.get(h)) : ""} d="${hex(h.c, .98)}"/>`).join("")}
       ${[...order].map(([h, at]) => `<path class="ga-mine" ${when(at)} d="${hex(h.c, .98)}"/>`).join("")}
       <path class="ga-inner" d="${inner.map(h => hex(h.c, .98)).join("")}"/><path class="ga-area" d="${line}Z"/>
-      <path class="ga-glow" d="${line}Z"/><path class="ga-line halo" d="${line}"/><path class="ga-line" d="${line}"/><path class="ga-flash" d="${line}Z"/>
-      <g class="ga-rider" style="offset-path:path('${line}')"><g class="ga-badge" transform="scale(${big})"><circle r="21"/><path transform="translate(-14.5 -14.5) scale(1.21)" d="M2.5 16.5a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0M14.9 16.5a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0M5.8 16.5 9 9.5h6l3.2 7M9 9.5l3.2 7L15 9.5M8 7h2.5M15 9.5 14.3 6.5H17"/></g></g>`);
-  if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-  // Gleichmäßig wirkender Zoom: Der Maßstab wächst in jedem Schritt um denselben Faktor, am Anfang und Ende sanft.
-  // Das Rad-Zeichen wird gegengerechnet und bleibt so auch auf der Stadtkarte gut sichtbar.
-  const zoom = Array.from({ length: 81 }, (_, i) => { const t = i / 80; return s0 ** (1 - t * t * (3 - 2 * t)); }), time = { duration: GA_ZEIT.zoom, delay: GA_ZEIT.halt, fill: "both" };
-  const move = (sel, f) => box.querySelector(sel).animate(zoom.map(s => ({ transform: `scale(${+f(s).toFixed(4)})` })), time);
-  move(".ga-far", s => s / fine); move(".ga-near", s => s); move(".ga-play", s => s); move(".ga-badge", s => big / s);
+      <path class="ga-glow" d="${line}Z"/><path class="ga-line halo" d="${line}"/><path class="ga-line" d="${line}"/><path class="ga-flash" d="${line}Z"/>` },
+  ];
+  const ruhig = !matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const da = ruhig ? ebenen.slice(-2) : ebenen;
+  da.forEach(L => {
+    if (!L.v) { const s = L.ab * (L.cls === "ga-near" ? 1.3 : 1), c = center(s); L.v = [c[0] - mid[0] / z / s, c[1] - mid[1] / z / s, w / z / s, h / z / s]; }
+    L.f = L.fein ? z * L.ab * L.fein : z;   // Bildpunkte je Einheit, mit denen die Ebene gezeichnet wird
+    L.lage = s => { const c = center(s), q = z * s; return `translate(${(mid[0] + q * (L.v[0] - c[0])).toFixed(2)}px,${(mid[1] + q * (L.v[1] - c[1])).toFixed(2)}px) scale(${(q / L.f).toFixed(5)})`; };
+  });
+  const ort = (at, s) => { // Bildschirmpunkt der Person nach dem Anteil `at` der Runde
+    let a = 0, b = steps.length - 1; while (b - a > 1) { const m = (a + b) >> 1; steps[m][2] <= at * len ? a = m : b = m; }
+    const p = steps[a], q = steps[b], t = q[2] > p[2] ? (at * len - p[2]) / (q[2] - p[2]) : 0, c = center(s);
+    return `translate(${[0, 1].map(i => (mid[i] + z * s * (p[i] + (q[i] - p[i]) * Math.min(1, t) - c[i])).toFixed(1) + "px").join()})`;
+  };
+  box.style.cssText = `--big:${big};--t0:${start}ms;--ride:${GA_ZEIT.fahrt}ms;--t1:${start + GA_ZEIT.fahrt}ms;--len:${Math.ceil(len)}`;
+  box.innerHTML = da.map(L => `<svg class="ga-layer ${L.cls}" viewBox="${L.v.map(n).join(" ")}" preserveAspectRatio="none" style="width:${n(L.v[2] * L.f)}px;height:${n(L.v[3] * L.f)}px;transform:${L.lage(1)}">${L.bild(L, L.v)}</svg>`).join("")
+    + `<svg class="ga-rider" viewBox="-24 -24 48 48" style="transform:${ort(1, 1)}"><g transform="scale(${phone ? .82 : 1})"><circle r="21"/><path transform="translate(-14.5 -14.5) scale(1.21)" d="M2.5 16.5a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0M14.9 16.5a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0-6.6 0M5.8 16.5 9 9.5h6l3.2 7M9 9.5l3.2 7L15 9.5M8 7h2.5M15 9.5 14.3 6.5H17"/></g></svg>`;
+  if (ruhig) return;
+  const el = c => box.querySelector("." + c), N = 260, takt = Array.from({ length: N + 1 }, (_, i) => GA_ZEIT.halt + GA_ZEIT.zoom * i / N);
+  da.forEach((L, i) => {
+    const next = da[i + 1], weg = next && next.voll;
+    const a = el(L.cls).animate(takt.map(t => {
+      const s = scale(t), raus = weg && s > weg;   // Unsichtbare Karten nicht weiter vergrößern, das spart Speicher
+      return { transform: L.lage(raus ? weg : s), opacity: raus ? 0 : L.voll ? soft(part(s, L.ab, L.voll)) : 1 };
+    }), { duration: GA_ZEIT.zoom, delay: GA_ZEIT.halt, fill: "both" });
+    if (weg) a.finished.then(() => a.effect.target.remove(), () => {});
+  });
+  const ende = start + GA_ZEIT.fahrt, M = Math.ceil(ende / 20);
+  el("ga-rider").animate(Array.from({ length: M + 1 }, (_, i) => { const t = ende * i / M; return { transform: ort(Math.max(0, (t - start) / GA_ZEIT.fahrt), scale(t)) }; }), { duration: ende, fill: "both" });
   // Nach einer Größenänderung an derselben Stelle weitermachen statt von vorn
-  if (gaSeit) box.getAnimations({ subtree: true }).forEach(a => { a.currentTime = performance.now() - gaSeit; }); else gaSeit = performance.now();
+  const alle = box.getAnimations({ subtree: true });
+  if (gaSeit) { alle.forEach(a => { a.currentTime = performance.now() - gaSeit; }); return; }
+  // Beim ersten Mal erst loslegen, wenn die Karten fertig gezeichnet sind
+  gaSeit = performance.now(); alle.forEach(a => a.pause());
+  const los = () => { if (!alle[0].effect.target.isConnected) return; gaSeit = performance.now(); alle.forEach(a => a.play()); };
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(los, 60)));
 }
 if (gateUp) {
   gateShow(); gateArt(); $("gateVersion").textContent = $("appVersion").textContent;
