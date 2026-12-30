@@ -14,6 +14,7 @@ function backendError(e) {
   if (/rate limit|too many/i.test(m)) return new Error("Zu viele Versuche. Bitte warte ein paar Minuten und probier es dann noch einmal.");
   if (/invalid.*email|email.*invalid/i.test(m)) return new Error("Diese E-Mail-Adresse sieht nicht gültig aus.");
   if (/profiles_display_name_unique|duplicate key.*display_name/i.test(m)) return new Error("Diesen Anzeigenamen gibt es schon. Bitte wähle einen anderen.");
+  if (/profiles_color_unique/i.test(m)) return Object.assign(new Error("Diese Farbe hat sich gerade jemand anderes ausgesucht. Bitte nimm eine andere."), { taken: true });
   if (/display_name.*check|violates check constraint "profiles/i.test(m)) return new Error("Der Anzeigename muss 2 bis 30 Zeichen lang sein.");
   if (/Failed to fetch|NetworkError|network/i.test(m)) return new Error("Keine Verbindung zum Server. Prüfe deine Internetverbindung.");
   return new Error(m);
@@ -46,6 +47,7 @@ const backend = window.TR_MOCK_BACKEND || (() => {
     async settings(uid) { return must(await sb.from("private_settings").select("salt, privacy_m").eq("user_id", uid).maybeSingle()); },
     async setPrivacy(uid, m) { must(await sb.from("private_settings").update({ privacy_m: m }).eq("user_id", uid)); },
     async rename(uid, name) { must(await sb.from("profiles").update({ display_name: name }).eq("id", uid)); },
+    async setColor(uid, color) { must(await sb.from("profiles").update({ color }).eq("id", uid)); },
     async join(code, name) { must(await sb.rpc("join_with_invite", { invite_code: code, name })); },
     /* Zustimmung zu den Nutzungsregeln: welche Fassungen schon bestätigt sind, und eine neue bestätigen */
     async agreements(uid) { return must(await sb.from("rule_consents").select("version").eq("user_id", uid)).map(r => r.version); },
@@ -53,7 +55,8 @@ const backend = window.TR_MOCK_BACKEND || (() => {
     async createInvite(uid) { const d = must(await sb.from("invites").insert({ created_by: uid }).select("code").single()); return d.code; },
     async myInvites(uid) { return must(await sb.from("invites").select("code, used_by, created_at").eq("created_by", uid).order("created_at", { ascending: false })); },
     async loadAll() {
-      const profiles = must(await sb.from("profiles").select("id, display_name"));
+      // Alle Spalten: "color" fehlt, solange die Migration 005 nicht ausgeführt ist, und darf das Laden nicht verhindern
+      const profiles = must(await sb.from("profiles").select("*").order("created_at").order("id"));
       const rides = [];
       for (let from = 0; ; from += 1000) {
         const page = must(await sb.from("rides").select("id, user_id, name, bike, started_at, km, gain_m, moving_s, avg_kmh, has_time, flags, track").order("started_at").range(from, from + 999));

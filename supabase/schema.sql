@@ -15,9 +15,14 @@ create extension if not exists pgcrypto;
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null check (char_length(trim(display_name)) between 2 and 30),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- ausgesuchte Farbe (dieselben Kürzel wie FARBEN in js/state.js); leer = automatisch eine freie
+  color text constraint profiles_color_check check (color in
+    ('blau', 'tuerkis', 'gruen', 'limette', 'gelb', 'koralle', 'pink', 'flieder', 'violett', 'weinrot', 'braun', 'graphit'))
 );
 create unique index profiles_display_name_unique on public.profiles (lower(display_name));
+-- Jede Farbe nur einmal. Vor einer Veröffentlichung für viele Leute muss das weg.
+create unique index profiles_color_unique on public.profiles (color);
 
 create table public.private_settings (
   user_id uuid primary key references public.profiles (id) on delete cascade,
@@ -88,7 +93,7 @@ create table public.rule_consents (
 -- Nicht angemeldete Besucher*innen (anon) bekommen gar nichts, angemeldete nur, was die Regeln unten erlauben.
 
 revoke all on public.profiles, public.private_settings, public.invites, public.rides, public.rule_consents from anon, authenticated;
-grant select, update (display_name) on public.profiles to authenticated;
+grant select, update (display_name, color) on public.profiles to authenticated;
 grant select, update (privacy_m) on public.private_settings to authenticated;
 grant select, insert (code, created_by) on public.invites to authenticated;
 grant select, insert, update, delete on public.rides to authenticated;

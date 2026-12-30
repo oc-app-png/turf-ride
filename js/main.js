@@ -33,7 +33,7 @@ function localUploads() {
 }
 function loadLocalRides() { state.rides = !DEMO_OFFEN ? [] : SAMPLES.map(buildRide).concat(localUploads()); }
 loadLocalRides();
-readColors(); recompute(); render(); drawAll();
+recompute(); render(); drawAll();
 if (!gated()) startMap();
 $("zLoc").onclick = () => locateMe();
 icuRender();

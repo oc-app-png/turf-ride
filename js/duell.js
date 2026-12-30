@@ -31,7 +31,7 @@ function renderDuels() {
   const now = monthOf(Date.now()), last = monthBefore(now), cur = duelsIn(now), old = duelsIn(last), on = state.duel;
   const li = (x, over) => `<li><button type="button" data-duel="${esc(x.who)}" data-month="${x.month}" aria-pressed="${!!on && on.who === x.who && on.month === x.month}">
       ${avatar(x.who)}<span class="nm"><b>${esc(x.who)}</b><small>${esc(duelText(x, over))}</small></span><span class="score">${nf(x.mine)} <i>zu</i> ${nf(x.theirs)}</span>
-      <span class="rope" aria-hidden="true">${[[x.mine, state.me], [x.theirs, x.who]].filter(y => y[0]).map(y => `<i style="flex:${y[0]};background:${colorVar(y[1])}"></i>`).join("")}</span></button></li>`;
+      <span class="rope" aria-hidden="true">${[[x.mine, state.me], [x.theirs, x.who]].filter(y => y[0]).map(y => `<i style="flex:${y[0]};background:${colorOf(y[1])}"></i>`).join("")}</span></button></li>`;
   const list = (arr, over) => `<ul>${arr.slice(0, 5).map(x => li(x, over)).join("")}</ul>${arr.length > 5 ? `<p class="hint">und ${arr.length - 5} weitere</p>` : ""}`;
   $("duels").innerHTML = (cur.length ? `<p class="hint">Abgenommene Felder im ${monthName(now)}, deine zuerst. Antippen zeigt sie auf der Karte.</p>${list(cur)}`
     : `<p class="hint">Im ${monthName(now)} läuft noch kein Duell. Es beginnt, sobald du jemandem ein Feld abnimmst oder jemand dir.</p>`)

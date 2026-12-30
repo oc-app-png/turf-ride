@@ -54,11 +54,6 @@ bases.hell.on("lighterror", e => {
 const rend = { grid: L.canvas({ pane: "grid" }), cells: L.canvas({ pane: "cells" }), routes: L.canvas({ pane: "routes" }), pick: L.svg({ pane: "pick" }) };
 const gGrid = L.layerGroup().addTo(map), gCells = L.layerGroup().addTo(map), gRoutes = L.layerGroup().addTo(map), gPick = L.layerGroup().addTo(map), gPreview = L.layerGroup().addTo(map);
 
-function readColors() {
-  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue("--" + n).trim();
-  colors = { muted: "#5b6470" };
-  for (let i = 1; i <= 6; i++) colors["p" + i] = g("p" + i);
-}
 function drawGrid() {
   gGrid.clearLayers();
   if (map.getZoom() < 12) return;
@@ -109,7 +104,7 @@ function drawRoutes() {
     if (!r.segs.length) return;
     const dim = !!state.duel || (!!state.sel && r !== state.sel);
     if (!r.stats.valid) {
-      L.polyline(r.segs, { renderer: rend.routes, color: colors.muted, weight: 2.5, opacity: dim ? DIM.line : .9, dashArray: "6 6", interactive: false }).addTo(gRoutes);
+      L.polyline(r.segs, { renderer: rend.routes, color: COLOR_MUTED, weight: 2.5, opacity: dim ? DIM.line : .9, dashArray: "6 6", interactive: false }).addTo(gRoutes);
       return;
     }
     L.polyline(r.segs, { renderer: rend.routes, color: "#ffffff", weight: 5.5, opacity: dim ? DIM.halo : .9, interactive: false }).addTo(gRoutes);

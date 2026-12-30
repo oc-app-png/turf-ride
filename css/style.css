@@ -4,8 +4,6 @@
 :root {
   --bg: #eceff1; --surface: #ffffff; --ink: #101418; --muted: #56626c; --line: #e3e7ea;
   --map: #e3ead9; --accent: #1f5eff; --accent-ink: #ffffff; --link: #1f5eff;
-  --p1: #1f5eff; --p2: #f0614a; --p3: #eda200; --p4: #d92b74; --p5: #7a4dff; --p6: #12826b;
-  --i1: #ffffff; --i2: #101418; --i3: #101418; --i4: #ffffff; --i5: #ffffff; --i6: #ffffff;
   --ok: #1b7a4a; --warn: #8a5800; --bad: #bf3329; --hot-bg: #fff1cc; --hot-ink: #4a4a3a;
   --shadow: 0 2px 10px rgba(30,45,60,.18);
   --font: "Archivo", "Segoe UI", system-ui, sans-serif;
@@ -17,7 +15,6 @@
   --map: #cdd6c4; --accent: #1f5eff; --link: #8fb0ff;
   --ok: #4fc585; --warn: #e6a73a; --bad: #ff7d72; --hot-bg: #3a2f12; --hot-ink: #e4d9b8;
   --shadow: 0 2px 12px rgba(0,0,0,.45); color-scheme: dark } }
-/* Fahrerfarben bleiben in beiden Modi gleich, weil die Kartenbilder immer hell sind. */
 @media (max-width: 1100px) and (min-width: 921px) { :root { --panel: 340px; --gap: 14px } }
 
 * { box-sizing: border-box }
@@ -171,6 +168,19 @@ body[data-tab="karte"] .t-karte { display: flex }
 .check { display: flex; gap: 10px; align-items: center; font-size: .92rem; cursor: pointer }
 .check input { accent-color: var(--accent); width: 18px; height: 18px; flex: none }
 .hint { font-size: .85rem; color: var(--muted); margin: 8px 0 0 }
+
+/* Deine Farbe: Sechsecke zum Antippen, vergebene blass mit Buchstabe */
+.farbe > .hint { margin: 0 }
+.farbe-bild { display: block; width: 100%; margin-top: 14px; border-radius: 18px; background: #e3ead9 }
+.farben { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px 0; margin: 12px 0 8px }
+.farben button { border: 0; background: none; padding: 4px; display: grid; border-radius: 14px }
+.farben svg { display: block; width: 100%; overflow: visible }
+.farben .ring { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round }
+.farben text { font: 800 20px var(--font); fill: var(--ink); text-anchor: middle }
+.farben [aria-disabled="true"] { cursor: not-allowed }
+.farben [aria-disabled="true"] .feld { opacity: .28 }
+.farbe-name { font-weight: 700; margin: 0 }
+@media (prefers-color-scheme: dark) { .avatar, .farben .feld { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) } }
 
 .board-head h2 { margin-bottom: 10px }
 .board { list-style: none; margin: 0; padding: 0 }
@@ -363,17 +373,17 @@ details ol { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 8px; font
 .ga-grenze { fill: none; stroke: #6d7a72; stroke-linejoin: round } .ga-grenze.zart { stroke: #a3aea0 }
 .ga-city { fill: #f3f1e6 } .ga-edge { fill: none; stroke: #6d7a72; stroke-width: 9; stroke-linejoin: round }
 .ga-isar { stroke: #6fb0d0; stroke-width: 24 } .ga-way { stroke: #fff; stroke-width: 9 } .ga-way.bab { stroke-width: 17 }
-.ga-them { fill: var(--p2); fill-opacity: .3; stroke: var(--p2); stroke-width: 2 }
-.ga-mine { fill: var(--p1); fill-opacity: .3; stroke: var(--p1); stroke-width: 2.2 }
-.ga-inner { fill: var(--p1); fill-opacity: .3; stroke: var(--p1); stroke-width: 1.4; stroke-opacity: .7; stroke-dasharray: 3 7 }
-.ga-area { fill: var(--p1); opacity: .12 }
-.ga-line { stroke: var(--p1); stroke-width: calc(6px * var(--big)) } .ga-line.halo { stroke: #fff; stroke-width: calc(12px * var(--big)) }
+.ga-them { fill: #f0614a; fill-opacity: .3; stroke: #f0614a; stroke-width: 2 }
+.ga-mine { fill: var(--accent); fill-opacity: .3; stroke: var(--accent); stroke-width: 2.2 }
+.ga-inner { fill: var(--accent); fill-opacity: .3; stroke: var(--accent); stroke-width: 1.4; stroke-opacity: .7; stroke-dasharray: 3 7 }
+.ga-area { fill: var(--accent); opacity: .12 }
+.ga-line { stroke: var(--accent); stroke-width: calc(6px * var(--big)) } .ga-line.halo { stroke: #fff; stroke-width: calc(12px * var(--big)) }
 .ga-them.lost { opacity: 0 }
 /* Leuchten, wenn sich die Runde schließt: kurz hell, danach bleibt ein ruhiger Schein */
 .ga-glow { stroke: #3d7bff; stroke-width: calc(34px * var(--big)); filter: blur(13px); opacity: .6 }
 .ga-flash { stroke: #fff; stroke-width: calc(9px * var(--big)); opacity: 0 }
 .ga-rider { width: 48px; height: 48px; margin: -24px 0 0 -24px; overflow: visible }
-.ga-rider circle { fill: var(--p1); stroke: #fff; stroke-width: 4 } .ga-rider path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.ga-rider circle { fill: var(--accent); stroke: #fff; stroke-width: 4 } .ga-rider path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 @media (prefers-reduced-motion: no-preference) {
   .ga-line { stroke-dasharray: var(--len); animation: ga-draw var(--ride) linear var(--t0) both }
   .ga-mine { animation: ga-in .25s ease-out var(--d) both }

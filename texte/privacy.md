@@ -25,7 +25,7 @@ If you used the demo in the past, your rides from that time are still in your br
 
 **Signing in:** We store your email address and technical information about signing in, such as the time. If you sign in with Google, Google sends us your email address and the details from your Google profile that it includes, such as your name and profile picture. We never receive your Google password.
 
-**Profile and settings:** We store your display name, the size of your privacy zone and a secret random value that is used to shift the privacy zone slightly.
+**Profile and settings:** We store your display name, the colour you have chosen, the size of your privacy zone and a secret random value that is used to shift the privacy zone slightly.
 
 **Invitations:** We store who created an invitation code, and who used it and when.
 
@@ -43,7 +43,7 @@ We do not store original files, heart rate or other health data.
 
 ## 4. What others can see
 
-All signed-in players can see your display name and your rides, meaning the route, the date and the values listed in Section 3. Turf Ride shows the start time only to you. However, signed-in players can technically retrieve it. Turf Ride uses this data to calculate fields and rankings. Other players cannot see your email address or your privacy zone setting. Anyone who is not signed in sees no data from accounts.
+All signed-in players can see your display name, your colour and your rides, meaning the route, the date and the values listed in Section 3. Turf Ride shows the start time only to you. However, signed-in players can technically retrieve it. Turf Ride uses this data to calculate fields and rankings. Other players cannot see your email address or your privacy zone setting. Anyone who is not signed in sees no data from accounts.
 
 **About the privacy zone:** The default is 500 m around the start and finish. You can also choose 1 km or "Off". If you turn it off, people may be able to tell where you live. A change only applies to rides you upload afterwards. Even with a privacy zone, many rides taken together can reveal something about your area and your habits.
 

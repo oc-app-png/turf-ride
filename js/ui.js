@@ -532,7 +532,6 @@ $("rides").addEventListener("click", e => {
   }
 });
 $("zFit").onclick = () => { state.sel = null; state.duel = null; render(); drawCells(); drawRoutes(); fit(); };
-try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); drawAll(); }); } catch {}
 /* Revier wechseln (Rennrad / Gravel / MTB) */
 function setCat(cat) {
   if (!CATS[cat]) return;

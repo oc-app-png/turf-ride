@@ -104,9 +104,10 @@ async function reloadOnline(fitAfter) {
   try {
     const { profiles, rides } = await backend.loadAll(); ok = true;
     const nameOf = new Map(profiles.map(p => [p.id, p.display_name]));
+    state.people = profiles.map(p => ({ id: p.id, name: p.display_name, color: p.color }));   // in der Reihenfolge des Beitritts
     state.rides = rides.map(r => buildCloudRide(r, nameOf.get(r.user_id) || "Unbekannt"));
     if (state.sel && !state.rides.includes(state.sel)) state.sel = null;
-    refresh();
+    refresh(); farbeRender();
     if (fitAfter) { const mine = state.rides.filter(r => r.rider === state.me); fit(mine.length ? mine : undefined); }
   } catch (e) { setAcctMsg("Fahrten konnten nicht geladen werden: " + e.message, "err"); }
   acctRender();
@@ -114,7 +115,7 @@ async function reloadOnline(fitAfter) {
 }
 function goLocal() {
   const l = state.localSaved || {};
-  state.online = false; state.account = null;
+  state.online = false; state.account = null; state.people = [];
   state.me = l.me || "Du"; state.edge = l.edge || 500; state.privacy = l.privacy == null ? 500 : l.privacy; state.showSamples = l.showSamples !== false;
   state.sel = null; state.cell = null; state.editId = null;
   if (pending.length) closePending();
@@ -123,7 +124,7 @@ function goLocal() {
 /* Was im Online-Modus anders aussieht */
 function applyModeUI() {
   const on = state.online;
-  $("testPanel").hidden = on; $("edgeBox").hidden = on; $("samplesBox").hidden = on;
+  farbeRender(); $("testPanel").hidden = on; $("edgeBox").hidden = on; $("samplesBox").hidden = on;
   $("e" + state.edge).checked = true; $("samples").checked = state.showSamples;
   const pv = on ? state.account.privacy : state.privacy; $("priv" + pv).checked = true;
   $("privHint").textContent = on

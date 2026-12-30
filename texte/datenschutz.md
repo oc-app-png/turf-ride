@@ -23,7 +23,7 @@ Hast du früher die Demo genutzt, liegen deine Fahrten von damals noch in deinem
 
 **Anmeldung:** Wir speichern deine E-Mail-Adresse und technische Angaben zur Anmeldung, zum Beispiel den Zeitpunkt. Meldest du dich mit Google an, bekommen wir von Google deine E-Mail-Adresse und die Angaben aus deinem Google-Profil, die Google dabei mitschickt, zum Beispiel Name und Profilbild. Dein Google-Passwort bekommen wir nie.
 
-**Profil und Einstellungen:** Wir speichern deinen Anzeigenamen, die Größe deiner Privatzone und einen geheimen Zufallswert, mit dem die Privatzone leicht verschoben wird.
+**Profil und Einstellungen:** Wir speichern deinen Anzeigenamen, die Farbe, die du dir ausgesucht hast, die Größe deiner Privatzone und einen geheimen Zufallswert, mit dem die Privatzone leicht verschoben wird.
 
 **Einladungen:** Wir speichern, wer einen Einladungscode erstellt und wer ihn wann benutzt hat.
 
@@ -41,7 +41,7 @@ Originaldateien, Herzfrequenz und andere Gesundheitsdaten speichern wir nicht.
 
 ## 4. Was andere sehen
 
-Alle angemeldeten Mitspieler*innen können deinen Anzeigenamen und deine Fahrten sehen, also Strecke, Datum und Werte aus Abschnitt 3. Die Startzeit zeigt Turf Ride nur dir an. Technisch können angemeldete Mitspieler*innen sie aber abrufen. Daraus berechnet Turf Ride Felder und Ranglisten. Deine E-Mail-Adresse und die Einstellung deiner Privatzone sehen andere Mitspieler*innen nicht. Wer nicht angemeldet ist, sieht keine Daten aus Konten.
+Alle angemeldeten Mitspieler*innen können deinen Anzeigenamen, deine Farbe und deine Fahrten sehen, also Strecke, Datum und Werte aus Abschnitt 3. Die Startzeit zeigt Turf Ride nur dir an. Technisch können angemeldete Mitspieler*innen sie aber abrufen. Daraus berechnet Turf Ride Felder und Ranglisten. Deine E-Mail-Adresse und die Einstellung deiner Privatzone sehen andere Mitspieler*innen nicht. Wer nicht angemeldet ist, sieht keine Daten aus Konten.
 
 **Zur Privatzone:** Voreingestellt sind 500 m um Start und Ziel, möglich sind auch 1 km oder „Aus“. Schaltest du sie aus, kann man möglicherweise erkennen, wo du wohnst. Eine Änderung gilt nur für Fahrten, die du danach hochlädst. Auch mit Privatzone kann man aus vielen Fahrten Rückschlüsse auf deine Gegend und deine Gewohnheiten ziehen.
 

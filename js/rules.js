@@ -82,6 +82,7 @@ function largestPatch(cells) {
 }
 
 function recompute() {
+  assignColors();
   const act = active(), all = pool();
   if (all.length) {
     let sum = 0, n = 0;

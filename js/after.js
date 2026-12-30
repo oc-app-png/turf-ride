@@ -40,7 +40,7 @@ function miniFill(el) {
   const r = state.rides.find(x => x.id === el.dataset.mini); if (!r) return;
   const f = rideFrame(r, MINI.w, MINI.h, 16);
   if (!f) { el.remove(); return; }
-  const c = r.stats.valid ? colorOf(r.rider) : colors.muted, key = r.id + "|" + f.view.zoom.toFixed(3);
+  const c = r.stats.valid ? colorOf(r.rider) : COLOR_MUTED, key = r.id + "|" + f.view.zoom.toFixed(3);
   el.innerHTML = `<svg viewBox="0 0 ${MINI.w} ${MINI.h}" preserveAspectRatio="xMidYMid slice"><image width="${MINI.w}" height="${MINI.h}"${miniImg.has(key) ? ` href="${miniImg.get(key)}"` : ""}/>
     <path d="${f.inner}" fill="${c}" fill-opacity=".26"/><path d="${f.cells}" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-opacity=".5" stroke-width=".7"/>
     <path d="${f.route}" class="halo"/><path d="${f.route}" class="line" stroke="${c}"${r.stats.valid ? "" : ` stroke-dasharray="5 5"`}/></svg>`;
@@ -97,13 +97,13 @@ function renderAfter() {
 const shareFiles = () => { try { return matchMedia("(pointer: coarse)").matches && !!navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.png", { type: "image/png" })] }); } catch { return false; } };
 let shareJob = null;
 function sharePrepare(r) {
-  const key = [r.id, r.name, state.s, r.captured, r.discovered, r.enclosedGain, r.inner && r.inner.size].join("|");
+  const key = [r.id, r.name, state.s, r.captured, r.discovered, r.enclosedGain, r.inner && r.inner.size, colorOf(r.rider)].join("|");
   if (!shareJob || shareJob.key !== key) { shareJob = { key, blob: null }; const j = shareJob; j.p = shareImage(r).then(b => (j.blob = b)); j.p.catch(() => { if (shareJob === j) shareJob = null; }); }
   return shareJob;
 }
 async function shareImage(r) {
   const W = 1080, H = 1350, MH = 830, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d"), f = rideFrame(r, W / 2, MH / 2, 36), col = r.stats.valid ? colorOf(r.rider) : colors.muted;
+  const g = c.getContext("2d"), f = rideFrame(r, W / 2, MH / 2, 36), col = r.stats.valid ? colorOf(r.rider) : COLOR_MUTED;
   try { await Promise.all([document.fonts.load("italic 800 100px Archivo"), document.fonts.load("700 40px Archivo"), ...[400, 500, 650].map(w => document.fonts.load(w + " 30px Archivo"))]); } catch {}
   g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H); g.fillStyle = "#e3ead9"; g.fillRect(0, 0, W, MH);
   let pic = false;
