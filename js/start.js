@@ -37,6 +37,7 @@ $("gateBack").addEventListener("click", () => { gateLogin(false); setAcctMsg("")
    Stadt, Sendling, Spiel). Beim Heranfahren werden sie nur vergrößert und gehen ineinander über; alles laufend neu zu
    zeichnen ruckelt auf großen Bildschirmen. */
 const GA_ZEIT = { halt: 700, zoom: 6000, fahrt: 4000 };   // ms: Europa zeigen, heranfahren, Dauer der Runde (beginnt kurz vor Ende des Heranfahrens)
+const GA_FARBEN = ["#f0614a", "#eda200", "#d92b74", "#7a4dff", "#12826b", "#0fa3b1", "#7fb414", "#c06be0"];   // eroberte Gebiete, ohne Blau: Das gehört der Runde
 let gaSeit = 0;
 function gateArt() {
   const S = 75, W = S * SQ3, H = S * 1.5, K = START_KARTE, F = K.fern, n = v => Math.round(v * 10) / 10, box = $("gateArt");
@@ -71,13 +72,29 @@ function gateArt() {
   const fein = Math.max(1, Math.min(devicePixelRatio > 1.5 ? 1.5 : 2, 2900 / w)), strich = (px, L) => `stroke-width:${(px / z / L.ab).toFixed(2)}`;
   const grid = v => { let d = ""; for (let r = Math.floor((v[1] - K.hex[1]) / H) - 1; r <= (v[1] + v[3] - K.hex[1]) / H + 1; r++) for (let q = Math.floor((v[0] - K.hex[0]) / W) - 1; q <= (v[0] + v[2] - K.hex[0]) / W + 1; q++) { const x = K.hex[0] + W * (q + (r & 1) / 2), y = K.hex[1] + H * r; d += `M${n(x - W / 2)} ${n(y + S / 2)}V${n(y - S / 2)}L${n(x)} ${n(y - S)}L${n(x + W / 2)} ${n(y - S / 2)}`; } return d; };
   const weit = (k, L, ...pfade) => `<g transform="scale(${K[k].m})">${pfade.map(([name, cls, px]) => K[k][name] ? `<path class="${cls}" d="${K[k][name]}"${px ? ` style="stroke-width:${(px / z / L.ab / K[k].m).toFixed(3)}"` : ""}/>` : "").join("")}</g>`;
+  // Schon eroberte Gebiete (ausgedacht): Umrisse aus start-gebiete.js, dort steht je Kante nur, ob es nach links oder rechts geht
+  const wert = (t, i) => { const c = t.charCodeAt(i); return c > 96 ? c - 71 : c > 64 ? c - 65 : c > 47 ? c + 4 : c === 45 ? 62 : 63; }, wert2 = (t, i) => wert(t, i) * 64 + wert(t, i + 1);
+  const farbig = (fn, deck, rand, breite) => `<g fill-opacity="${deck}" stroke-opacity="${rand}" stroke-width="${breite}" stroke-linejoin="round">${GA_FARBEN.map((c, i) => `<path fill="${c}" stroke="${c}" d="${fn(i)}"/>`).join("")}</g>`;
+  const gebiete = (name, L, deck, rand, px) => {
+    const G = START_GEBIETE[name], a = G.R * SQ3 / 2, b = G.R / 2, r2 = v => Math.round(v * 100) / 100, kante = [[a, b], [0, 2 * b], [-a, b], [-a, -b], [0, -2 * b], [a, -b]].map(e => "l" + e.map(r2).join(" "));
+    return farbig(i => {
+      const t = G.rand[i]; let d = "";
+      for (let p = 0; p < t.length;) {
+        let k = wert(t, p + 4); const m = wert2(t, p + 5); d += `M${r2(K.hex[0] + a * (wert2(t, p) + G.x))} ${r2(K.hex[1] + b * (wert2(t, p + 2) + G.y))}`; p += 7;
+        for (let j = 0; j < m; j++) { d += kante[k]; k = (k + (wert(t, p + (j / 6 | 0)) >> j % 6 & 1 ? 1 : 5)) % 6; }
+        d += "Z"; p += Math.ceil(m / 6);
+      }
+      return d;
+    }, deck, rand, (px / z / L.ab).toFixed(2));
+  };
+  const zellen = px => farbig(i => { const t = START_GEBIETE.zellen[i]; let d = ""; for (let p = 0; p < t.length; p += 4) { const q = wert2(t, p) - 200, r = wert2(t, p + 2) - 200; d += hex([K.hex[0] + W * (q + (r & 1) / 2), K.hex[1] + H * r], 1); } return d; }, .3, .8, px);
   const ground = `<path class="ga-city" d="${F.stadt}"/><path class="ga-wood" d="${F.wald}"/>`;
   const ebenen = [
-    { cls: "ga-europa", ab: sEuropa, fein, bild: L => weit("europa", L, ["land", "ga-land"], ["grenze", "ga-grenze", .7]) },
-    { cls: "ga-sueden", ab: .008, voll: .014, fein, bild: L => weit("sueden", L, ["land", "ga-land"], ["land4", "ga-grenze zart", .9], ["see", "ga-lake"], ["fluss", "ga-isar", 1.3], ["grenze", "ga-grenze", .9]) },
-    { cls: "ga-umland", ab: .043, voll: .07, fein, bild: L => weit("umland", L, ["land", "ga-land"], ["wald", "ga-wood"], ["see", "ga-lake"], ["fluss", "ga-isar", 2], ["bab", "ga-way", 2.4], ["grenze", "ga-grenze", 1]) + `<path class="ga-city" d="${F.stadt}"/><path class="ga-edge" d="${F.stadt}" style="${strich(.8, L)}"/>` },
-    { cls: "ga-far", ab: .15, voll: .2, fein, bild: (L, v) => `${ground}<path class="ga-lake" d="${F.see}"/><path class="ga-isar" d="${F.isar}"/><path class="ga-way" d="${F.strasse}"/><path class="ga-way bab" d="${F.autobahn}"/><path class="ga-edge" d="${F.stadt}"/><path class="ga-grid" style="${strich(.8, L)}" d="${grid(v)}"/>` },
-    { cls: "ga-near", ab: .6, voll: .9, fein: 1 / .6, bild: (L, v) => `${ground}<path class="ga-green" d="${K.green}"/><path class="ga-wood" d="${K.wood}"/><path class="ga-lake" d="${K.water}"/><path class="ga-rail" d="${K.rail}"/><path class="ga-road mid" d="${K.mid}"/><path class="ga-road" d="${K.big}"/><path class="ga-grid" style="stroke-width:${n(1 / z)}" d="${grid(v)}"/>` },
+    { cls: "ga-europa", ab: sEuropa, fein, bild: L => weit("europa", L, ["land", "ga-land"]) + gebiete("europa", L, .3, .5, .5) + weit("europa", L, ["grenze", "ga-grenze", .7]) },
+    { cls: "ga-sueden", ab: .008, voll: .014, fein, bild: L => weit("sueden", L, ["land", "ga-land"]) + gebiete("sueden", L, .28, .6, .4) + weit("sueden", L, ["land4", "ga-grenze zart", .9], ["see", "ga-lake"], ["fluss", "ga-isar", 1.3], ["grenze", "ga-grenze", .9]) },
+    { cls: "ga-umland", ab: .043, voll: .07, fein, bild: L => weit("umland", L, ["land", "ga-land"], ["wald", "ga-wood"], ["see", "ga-lake"]) + `<path class="ga-city" d="${F.stadt}"/>` + gebiete("umland", L, .28, .7, .45) + weit("umland", L, ["fluss", "ga-isar", 2], ["bab", "ga-way", 2.4], ["grenze", "ga-grenze", 1]) + `<path class="ga-edge" d="${F.stadt}" style="${strich(.8, L)}"/>` },
+    { cls: "ga-far", ab: .15, voll: .2, fein, bild: (L, v) => `${ground}<path class="ga-lake" d="${F.see}"/><path class="ga-isar" d="${F.isar}"/><path class="ga-way" d="${F.strasse}"/><path class="ga-way bab" d="${F.autobahn}"/><path class="ga-edge" d="${F.stadt}"/><path class="ga-grid" style="${strich(.8, L)}" d="${grid(v)}"/>${zellen(n(.7 / z / L.ab))}` },
+    { cls: "ga-near", ab: .6, voll: .9, fein: 1 / .6, bild: (L, v) => `${ground}<path class="ga-green" d="${K.green}"/><path class="ga-wood" d="${K.wood}"/><path class="ga-lake" d="${K.water}"/><path class="ga-rail" d="${K.rail}"/><path class="ga-road mid" d="${K.mid}"/><path class="ga-road" d="${K.big}"/><path class="ga-grid" style="stroke-width:${n(1 / z)}" d="${grid(v)}"/>${zellen(n(1.4 / z))}` },
     { cls: "ga-play", v: [560, -100, 1000, 980], bild: () => `${theirs.map(h => `<path class="ga-them${order.has(h) ? " lost" : ""}" ${order.has(h) ? when(order.get(h)) : ""} d="${hex(h.c, .98)}"/>`).join("")}
       ${[...order].map(([h, at]) => `<path class="ga-mine" ${when(at)} d="${hex(h.c, .98)}"/>`).join("")}
       <path class="ga-inner" d="${inner.map(h => hex(h.c, .98)).join("")}"/><path class="ga-area" d="${line}Z"/>
